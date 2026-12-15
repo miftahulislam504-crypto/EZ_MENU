@@ -27,6 +27,9 @@ class PublicLinks {
 
   static String qr(String token) => joinUrl(baseUrl, '/q/$token');
 
+  /// The customer's order tracking page.
+  static String order(String token) => joinUrl(baseUrl, '/o/$token');
+
   @visibleForTesting
   static String joinUrl(String base, String path) => '$base$path';
 }

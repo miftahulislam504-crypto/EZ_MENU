@@ -5,7 +5,7 @@ follows. Read it before adding a screen. When this file and habit disagree,
 follow this file. If it does not cover something, add the smallest thing inside
 the feature folder you are working in.
 
-## 1. What is being built (Phase 1: Core Digital Menu)
+## 1. What is being built (Phase 1, Phase 2 and Phase 3 are built)
 
 Source of truth: `EZ_Menu_Feature_Plan.md` in the Claude project (28 sections).
 Phase 1 scope (Section 25): restaurant registration and profile, branch setup,
@@ -15,10 +15,19 @@ Also in Phase 1: login, registration, forgot password, OTP verification (19.2),
 guided onboarding (3, 19.2), business hours (3.3), branding (3.4), bulk menu
 tools (4.5), QR and table screens (5.1, 19.6), home dashboard for menu stats (19.3).
 
-Not in Phase 1 (do not build, do not fake): cart, checkout, orders, payments,
-kitchen display, floors and floor plans, table status, staff and roles,
-promotions, reports, customer accounts. Where the UI hints at them, say plainly
-that they arrive in a later phase.
+Phase 2 scope (Section 25): cart and checkout, dine-in, takeaway and delivery
+ordering, live order management, order status tracking, cash payment, online
+payment (SSLCommerz), receipt and invoice, customer notification (SMS and email
+outbox). On the restaurant side: Orders tab (board, detail, actions), payment,
+refund and item edit screens, new-order alert and badge, order, payment and
+delivery settings, Home "Today" panel. `progress.md` lists the few pieces that
+moved to a later phase (push when the app is closed, sales trend chart and full
+reports, staff-created orders, adding a dish to a running order).
+
+Not built yet (do not build in a Phase 2 fix, do not fake): kitchen display,
+floors and floor plans, table status, waiter workflow, staff and roles screens,
+promotions, reports pages, customer accounts. Where the UI hints at them, say
+plainly that they arrive in a later phase.
 
 Project rules from the owner: NO emojis anywhere (code, copy, comments, docs).
 English UI and UX copy. Premium, smooth look. Content inside the menu (food
@@ -45,10 +54,14 @@ lib/
     utils/                       json_utils, public_links, launch, nav, validators
     widgets/                     shared widget kit (import widgets.dart)
   features/
-    shell/ home/ more/ orders/ qr/ splash/ help/   
-    auth/ onboarding/ business/ branches/          
-    menu/                                          
-    public_menu/                                   
+    shell/ home/ more/ qr/ splash/ help/
+    auth/ onboarding/ business/ branches/
+    menu/
+    public_menu/                 customer menu
+    ordering/                    customer cart, checkout, order page /o/:token
+    orders/                      restaurant Orders tab, order detail, alerts
+    receipt/                     receipt document, image, PDF, share sheet
+    order_settings/              order, payment, delivery, alert settings
 ```
 
 Keep a feature's code inside its own folder. Core files are shared: you may ADD to core when you must (a new widget, a new helper) but
@@ -170,9 +183,16 @@ are fixed. Each is a widget (ConsumerWidget or ConsumerStatefulWidget) with a
 | /qr/print | features/qr/qr_print_screen.dart | `QrPrintScreen()` |
 | /qr/tables/new, /qr/tables/:id | features/qr/table_edit_screen.dart | `TableEditScreen({String? tableId})` |
 | /m/:business, /m/:business/:branch, /q/:token | features/public_menu/public_menu_screen.dart | `PublicMenuScreen({String? businessSlug, String? branchSlug, String? qrToken})` |
+| /orders | features/orders/orders_screen.dart | `OrdersScreen()` (board, list, History) |
+| /orders/:id | features/orders/order_detail_screen.dart | `OrderDetailScreen({required String orderId})` |
+| /more/order-settings | features/order_settings/order_settings_screen.dart | `OrderSettingsScreen()` |
+| /more/payment-settings | features/order_settings/payment_settings_screen.dart | `PaymentSettingsScreen()` |
+| /more/delivery-settings | features/order_settings/delivery_settings_screen.dart | `DeliverySettingsScreen()` |
+| /more/order-alerts | features/order_settings/order_alerts_screen.dart | `OrderAlertsScreen()` |
+| /o/:token | features/ordering/order_tracking_screen.dart | `OrderTrackingScreen({required String token, String? payResult})` |
 
-Other screens already in the app: `SplashScreen`, `HomeScreen`, `OrdersScreen`,
-`MoreScreen`, `HelpScreen`, `LegalScreen`, `AppShell`, `BranchSwitcher`.
+Other screens already in the app: `SplashScreen`, `HomeScreen`, `MoreScreen`,
+`HelpScreen`, `LegalScreen`, `AppShell`, `BranchSwitcher`.
 
 Screens inside the dashboard sit in the shell (a bottom bar or side rail is
 provided): build them as `AppPage` (it has its own app bar). The login,
@@ -221,7 +241,53 @@ rather than with `showModalBottomSheet`, so they stay inside the phone frame.
 only works for signed-in members, shows an unpublished menu and does not count
 a QR scan. Customer menu colours come from `core/theme/menu_palette.dart`
 (the one place with fixed colours); read them with `context.menu` inside the
-view. Taking an order is Phase 2: dishes open for viewing only.
+view. `PublicMenuView` takes an optional `OrderingSession` (the branch's order options
+and a device-saved cart, built by `features/ordering/ordering_host.dart`). With it the
+dish sheet shows Add to cart, a floating cart bar opens the cart and checkout sheets,
+and a placed order opens `/o/<token>` (`order_tracking_screen.dart`). Without it (the
+dashboard preview) dishes open for viewing only. Prices always come from the server:
+`quote_order` for the checkout summary, `place_order` for the order itself.
+
+The restaurant order module (`features/orders/`) provides:
+
+```dart
+/// orderBoardProvider: the live orders of the selected branch (new, accepted,
+/// preparing, ready, served, out for delivery, awaiting payment). Loads once,
+/// follows realtime changes (debounced) and re-reads every 15 seconds. The first
+/// load never rings; only orders that arrive after it do. It is watched by
+/// AppShell, so alerts and the badge work from every dashboard screen.
+/// orderBadgeProvider: the number of orders waiting to be accepted (the badge).
+/// orderPermissionsProvider: OrderPermissions for the signed-in role
+/// (canOperate, canTakePayments, canCancel, canEditItems, canRefund,
+/// canContactCustomer, canSeeSales, canManageSettings, canManageZones). These
+/// mirror the database checks only to hide buttons that would be refused.
+/// ordersRepositoryProvider: reads orders; every write is an RPC that returns the
+/// full staff order view (OrderView.tryParse).
+
+/// widgets/order_flow.dart: OrderFlow.advance / cancel / collect / refund /
+/// editItems open the sheet in widgets/order_sheets.dart, call the RPC and give
+/// back the updated OrderView.
+
+/// features/receipt/receipt_sheet.dart
+Future<void> showReceiptSheet(BuildContext context, WidgetRef ref, OrderView view);
+Future<void> showCustomerReceiptSheet(BuildContext context, OrderView view,
+    {required bool bangla, required String trackingUrl});
+
+/// features/home/today_panel.dart: todayStatsProvider(MenuStatsKey) reads
+/// get_order_stats and reads again when the live board changes; TodayPanel is
+/// placed on HomeScreen.
+```
+
+Pure logic with no Flutter imports (tested on a plain Dart VM): `order_summary`,
+`order_actions`, `payment_logic`, `item_edit_logic`, `order_stats`, `alert_tone`
+(the alert sounds are WAV data built in Dart), `board_engine`, `timeline_text`,
+`order_permissions`, `receipt_doc`, `order_settings_models`, `home/today_logic`.
+Screens only draw what these return. Alerts and sound prefs are per device
+(`SharedPreferences`, key `order_alert_prefs`); settings stored in the database
+are per branch (`order_settings`, `delivery_zones`) or per business (gateway).
+The gateway secret is written through `save_gateway_credentials` and never read back.
+The receipt is drawn with dart:ui first (so Bangla shapes correctly), then placed in
+a PDF; the preview is the same image.
 
 `features/qr/branch_qr_panel.dart` (used by onboarding step 5):
 
@@ -233,6 +299,58 @@ class BranchQrPanel extends ConsumerWidget {
   final Branch branch;
 }
 ```
+
+Phase 3 screens that exist (the router imports these; the Kitchen and Tables tabs are
+router branches 5 and 6, see `ShellTab.branchIndex`):
+
+| Path | File | Class |
+|------|------|-------|
+| /kitchen | features/kitchen/kitchen_screen.dart | `KitchenScreen()` |
+| /kitchen/sold-out | features/kitchen/sold_out_screen.dart | `SoldOutScreen()` |
+| /kitchen/stations | features/kitchen/kitchen_setup_screen.dart | `KitchenSetupScreen()` |
+| /kitchen/performance | features/kitchen/kitchen_performance_screen.dart | `KitchenPerformanceScreen()` |
+| /tables | features/tables/tables_screen.dart | `TablesScreen()` |
+| /tables/session/:id | features/tables/table_session_screen.dart | `TableSessionScreen({required String sessionId})` |
+| /tables/floors | features/tables/floor_setup_screen.dart | `FloorSetupScreen()` |
+| /tables/requests | features/tables/service_requests_screen.dart | `ServiceRequestsScreen()` |
+| /tables/waiter | features/tables/waiter_screen.dart | `WaiterScreen()` |
+| /tables/waiters | features/tables/waiter_performance_screen.dart | `WaiterPerformanceScreen()` |
+
+More Phase 3 screens (all under the Orders and More branches of the router):
+
+| Path | File | Class |
+|------|------|-------|
+| /orders/new | features/orders/staff_order_screen.dart | `StaffOrderScreen({required StaffOrderArgs args})` |
+| /orders/delivery | features/delivery/delivery_screen.dart | `DeliveryScreen()` |
+| /orders/delivery/riders | features/delivery/riders_screen.dart | `RidersScreen()` |
+| /orders/delivery/stats | features/delivery/delivery_stats_screen.dart | `DeliveryStatsScreen()` |
+| /orders/scheduled | features/scheduled/scheduled_screen.dart | `ScheduledScreen()` |
+| /more/operations-settings | features/order_settings/operations_settings_screen.dart | `OperationsSettingsScreen()` |
+| /more/staff, /more/staff/invite, /more/staff/member/:userId | features/staff/ | `StaffScreen()`, `StaffInviteScreen()`, `StaffMemberScreen({required String userId})` |
+| /more/roles, /more/roles/new, /more/roles/:id | features/staff/ | `RolesScreen()`, `RoleEditorScreen({String? roleId})` |
+| /more/activity | features/staff/activity_screen.dart | `ActivityScreen()` |
+| /more/pin | features/lock/pin_screen.dart | `PinScreen()` |
+
+Opening the staff order builder: `context.push(AppRoutes.orderNew)` for a blank order, or
+`AppRoutes.orderNewFor(type:, tableId:, sessionId:, copyOf:, addTo:)`. A `sessionId` seats the
+order at the table of that sitting; `copyOf` starts from an earlier order; `addTo` only
+collects dishes for a running order. Fixed words under `/orders` (`new`, `delivery`,
+`scheduled`) are routed before `:id`.
+
+The PIN lock is `features/lock/`: `LockController` (state), `LockGate` (wraps the whole app
+in `app/app.dart`, watches the app lifecycle and draws `LockScreen` in its own Navigator
+above the app) and `AutoLockNotifier` (minutes, kept per device). The lock never replaces
+signing in. The order detail screen shows `OrderOpsCard` (orders/widgets/order_ops_card.dart),
+whose pure helpers are in `orders/order_ops_logic.dart`.
+
+Phase 3 modules follow the same layering: pure logic in files without Flutter imports
+(`kitchen_logic.dart`, `table_logic.dart`, `staff_order_logic.dart`, `staff_order_flow.dart`,
+`delivery_logic.dart`, `scheduled_logic.dart`, `staff_logic.dart`, `operations_models.dart`,
+`core/logic/access.dart`)
+with unit tests, models, a repository over the RPCs, Riverpod providers, then screens.
+Live data uses `core/live/live_refresh.dart` (`keepFresh`: realtime channel, debounce and a
+periodic refresh). Do not call `ref.watch` inside a builder callback; watch in `build` and
+pass the value down. The shell shows only the tabs `visibleTabs(access)` returns.
 
 After changing hours or a temporary closure:
 `ref.invalidate(branchStatusProvider(branchId))` (core/session/branch_status.dart),
@@ -254,7 +372,22 @@ be skipped; 1 and 2 may not. Step 4 offers "Add my first category and item"
 
 ## 5. Database facts you need
 
-Read the three migrations. Highlights:
+Read the ten migrations (three for Phase 1, three for Phase 2, four for Phase 3). Phase 3 adds floors, table sittings, staff, roles, kitchen stations, riders and the staff order functions; its tests are in `tools/db-test/phase3.mjs`. Phase 2 adds:
+`orders`, `order_counters`, `order_items`, `order_events`, `payments`, `order_settings`
+(one row per branch), `delivery_zones`, `payment_gateway_configs` (credentials, secret
+never readable by clients), `payment_webhook_events` and `notification_outbox`. Clients may only read orders (row
+level security); staff write through `set_order_status`, `record_payment`,
+`record_refund`, `edit_order_items` (each returns the full order view) and read with
+`get_order_view` and `get_order_stats`. Customers use `get_order_options`,
+`get_order_slots`, `quote_order`, `place_order`, `get_order_tracking` and
+`cancel_order_customer`; only the service role confirms an online payment
+(`confirm_gateway_payment`, `fail_gateway_payment`). Gateway settings go through
+`get_gateway_status`, `save_gateway_credentials` and `disconnect_gateway`. Order
+settings are writable by owner and admin, delivery zones by manager and above. The
+Edge Functions in `supabase/functions` (`payments-init`, `payments-callback`,
+`notifications-dispatch`) hold the gateway and message provider calls.
+
+Phase 1 highlights:
 
 - Tables: profiles, businesses, business_members, branches, branch_hours,
   menu_categories, menu_items, item_schedules, item_option_groups,
@@ -292,15 +425,39 @@ Read the three migrations. Highlights:
 
 Checks that ship with the project:
 
-- `tools/db-test`: runs the three migrations in an in-memory Postgres and
-  checks schema, row level security, storage policies and every RPC
-  (`cd tools/db-test && npm install && npm test`).
-- `test/`: unit tests for pure Dart logic (slugs, Bangladesh phone numbers,
+- `tools/db-test`: runs the ten migrations in an in-memory Postgres and
+  checks schema, row level security, storage policies and every RPC, plus the
+  Edge Function request, signature and message logic (682 checks;
+  `cd tools/db-test && npm install && npm test`).
+- `test/`: 920 unit tests for pure Dart logic (slugs, Bangladesh phone numbers,
   money, localized text, item pricing, CSV, opening hours, hours editing,
   menu management, QR and tables, CSV import screen state, the public menu
-  models and logic). Run with `flutter test`.
+  models and logic, cart and order parsing, order board, actions, payments,
+  item edits, alert tone, receipt document, order settings, Home Today figures).
+  Run with `flutter test`.
 
 Pure logic that does not need Flutter lives in files with no `package:flutter`
 import so it can be tested without a device. Every column or RPC parameter a
 screen references must exist in the migrations; check the SQL before adding
 one. Run `flutter analyze` and `flutter test` before every release.
+
+## 7. Phase 4 additions (growth)
+
+- Database: `20261203000100` to `20261203000400`. Earlier functions were renamed and
+  wrapped, never rewritten (`quote_order`, `place_order`, `create_staff_order`,
+  `complete_notification` keep their old behaviour inside a wrapper).
+- Customer accounts: the app keeps the sign in token per business (`customerTokenProvider`
+  in `lib/features/account/customer_token.dart`) and passes it as `p_customer_token`. The
+  database never accepts a customer id from the app. Customer functions answer
+  `{ok:false, error:code}` or `{error:code}` for expected problems; staff functions raise.
+- Quote JSON: `discount_total` is the sum of `promo_discount`, `manual_discount` and
+  `loyalty_discount`; `promotions[]`, `code_status`, `blockers` (`promo_invalid`,
+  `points_invalid`), `issues` for combos and a `loyalty` block ride on the same quote.
+  A combo is several dish rows sharing the `index` of one cart line, each with a `combo`
+  meta; use `OrderQuote.lineTotalFor(index)` for a cart line price.
+- Cart: a combo line has `comboId` and `picks`; `itemId` holds the combo id too. Old saved
+  carts load unchanged.
+- Permissions: offers, staff discount and points adjustment need `discount.approve`;
+  combos and reservation settings `operations.manage`; growth settings and tiers
+  `business.manage`; reservations `tables.operate`; customers and feedback
+  `customers.contact`; reports `reports.view`.

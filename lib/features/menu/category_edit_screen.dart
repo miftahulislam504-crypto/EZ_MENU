@@ -14,7 +14,6 @@ import 'category_logic.dart';
 import 'menu_models.dart';
 import 'menu_repository.dart';
 import 'widgets/category_form_parts.dart';
-import 'widgets/menu_ui.dart';
 
 /// Add or edit one category (or a subcategory when [parentId] is given).
 class CategoryEditScreen extends ConsumerStatefulWidget {

@@ -32,6 +32,9 @@ dependencies:
   share_plus: ^10.1.4
   url_launcher: ^6.3.1
 
+  # Sound for the new-order alert
+  audioplayers: ^6.1.0
+
   # QR and print
   qr_flutter: ^4.1.0
   pdf: ^3.11.3

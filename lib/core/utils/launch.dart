@@ -23,6 +23,19 @@ Future<bool> openUrl(String? url, {bool external = true}) async {
   }
 }
 
+/// Opens an address in the current browser tab (a payment page that sends the
+/// customer back here afterwards). On phones and desktops it opens normally.
+Future<bool> openUrlSameTab(String? url) async {
+  if (url == null || url.trim().isEmpty) return false;
+  final uri = Uri.tryParse(url.trim());
+  if (uri == null) return false;
+  try {
+    return await launchUrl(uri, webOnlyWindowName: '_self');
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<bool> callPhone(String? phone) async {
   if (phone == null || phone.trim().isEmpty) return false;
   return openUrl('tel:${phone.replaceAll(RegExp(r'[^0-9+]'), '')}');

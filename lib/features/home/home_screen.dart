@@ -11,11 +11,14 @@ import '../../core/session/session_providers.dart';
 import '../../core/supabase/error_text.dart';
 import '../../core/utils/public_links.dart';
 import '../../core/widgets/widgets.dart';
+import '../orders/order_board_controller.dart';
 import 'menu_stats.dart';
+import 'sales_trend_card.dart';
+import 'today_panel.dart';
 
-/// The landing screen after sign in: branch status, menu numbers, shortcuts
-/// and the setup checklist. Only menu data exists in Phase 1, so there are no
-/// sales figures here.
+/// The landing screen after sign in: branch status, shortcuts, the "Today"
+/// panel (orders open right now, today's sales and best sellers), menu numbers
+/// and the setup checklist.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -29,9 +32,11 @@ class HomeScreen extends ConsumerWidget {
 
     final key = (businessId: business.id, branchId: branch?.id);
     final stats = ref.watch(menuStatsProvider(key));
+    final canTakeOrders = branch != null && ref.watch(orderPermissionsProvider).canCreateOrders;
 
     Future<void> refresh() async {
       ref.invalidate(menuStatsProvider(key));
+      ref.invalidate(todayStatsProvider(key));
       if (branch != null) ref.invalidate(branchStatusProvider(branch.id));
       ref.refreshBusiness();
       await ref
@@ -48,8 +53,25 @@ class HomeScreen extends ConsumerWidget {
         children: [
           if (branch != null) _BranchStatusCard(branch: branch),
           const SizedBox(height: Sp.lg),
+          if (canTakeOrders) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: AppButton(
+                  label: 'New order',
+                  icon: Icons.add_shopping_cart_rounded,
+                  expand: true,
+                  onPressed: () => context.push(AppRoutes.orderNew),
+                ),
+              ),
+            ),
+            const SizedBox(height: Sp.md),
+          ],
           _QuickActions(branch: branch),
           const SizedBox(height: Sp.xl),
+          TodayPanel(statsKey: key, currency: business.currency),
+          SalesTrendCard(currency: business.currency),
           stats.when(
             skipLoadingOnReload: true,
             loading: () => const SkeletonList(rows: 4),
@@ -68,8 +90,6 @@ class HomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: Sp.xl),
           _ShareCard(business: business, branch: branch),
-          const SizedBox(height: Sp.xl),
-          const _LaterNote(),
         ],
       ),
     );
@@ -369,22 +389,6 @@ class _ShareCard extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _LaterNote extends StatelessWidget {
-  const _LaterNote();
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      'Orders, payments, kitchen display, staff and reports are added in later '
-      'releases. Your menu and QR codes work today.',
-      textAlign: TextAlign.center,
-      style: context.textStyles.bodySmall?.copyWith(
-        color: context.palette.muted,
-      ),
     );
   }
 }
