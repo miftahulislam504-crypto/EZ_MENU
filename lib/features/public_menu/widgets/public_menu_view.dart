@@ -1,6 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/logic/money.dart';
+import '../../account/widgets/account_sheet.dart';
+import '../../account/widgets/customer_actions_bar.dart';
+import '../../booking/widgets/reserve_sheet.dart';
+import '../../ordering/growth_models.dart';
+import '../../ordering/ordering_session.dart';
+import '../../ordering/widgets/cart_bar.dart';
+import '../../ordering/widgets/cart_sheet.dart';
+import '../../ordering/widgets/checkout_sheet.dart';
+import '../../ordering/widgets/combo_sheet.dart';
+import '../../ordering/widgets/growth_strips.dart';
+import '../../ordering/widgets/recent_orders_strip.dart';
 import '../public_menu_logic.dart';
 import '../public_menu_models.dart';
 import 'highlights_rail.dart';
@@ -12,7 +23,7 @@ import 'menu_item_card.dart';
 import 'menu_scope.dart';
 import 'menu_sheet.dart';
 
-enum _MenuSheet { none, info, branches }
+enum _MenuSheet { none, info, branches, cart, checkout, combo, reserve, account }
 
 /// What the menu works out from the data once per data or language change.
 class _Derived {
@@ -32,7 +43,9 @@ class _Derived {
 /// lists and the dish and information sheets. Used full screen for customers
 /// and inside the phone frame of the dashboard preview ([embedded]).
 ///
-/// Taking an order is not part of this phase, so dishes open for viewing only.
+/// When [ordering] is given and the branch takes orders, dishes can be added to
+/// a cart and ordered from a floating cart bar. Without it (the dashboard
+/// preview) dishes open for viewing only.
 class PublicMenuView extends StatefulWidget {
   const PublicMenuView({
     super.key,
@@ -41,9 +54,13 @@ class PublicMenuView extends StatefulWidget {
     this.onSelectBranch,
     this.initialBangla,
     this.onLanguageChanged,
+    this.ordering,
   });
 
   final PublicMenuData data;
+
+  /// The cart and what the branch offers for ordering. Null shows a menu only.
+  final OrderingSession? ordering;
 
   /// True inside the preview frame: no device safe area padding.
   final bool embedded;
@@ -70,6 +87,7 @@ class _PublicMenuViewState extends State<PublicMenuView> {
   bool _onlyAvailable = false;
   String? _root;
   PublicItem? _item;
+  PublicCombo? _combo;
   _MenuSheet _sheet = _MenuSheet.none;
 
   PublicMenuData? _derivedFor;
@@ -133,6 +151,7 @@ class _PublicMenuViewState extends State<PublicMenuView> {
   void _closeSheet() {
     setState(() {
       _item = null;
+      _combo = null;
       _sheet = _MenuSheet.none;
     });
   }
@@ -140,9 +159,61 @@ class _PublicMenuViewState extends State<PublicMenuView> {
   Widget? _sheetWidget(PublicMenuData data) {
     final item = _item;
     if (item != null) {
-      return ItemDetailSheet(key: ValueKey('item-${item.id}'), item: item, onClose: _closeSheet);
+      return ItemDetailSheet(
+        key: ValueKey('item-${item.id}'),
+        item: item,
+        onClose: _closeSheet,
+        ordering: widget.ordering,
+        businessId: widget.embedded ? null : data.business.id,
+      );
     }
+    final ordering = widget.ordering;
     switch (_sheet) {
+      case _MenuSheet.cart:
+        if (ordering == null) return null;
+        return CartSheet(
+          key: const ValueKey('cart'),
+          session: ordering,
+          onClose: _closeSheet,
+          onCheckout: () => setState(() => _sheet = _MenuSheet.checkout),
+        );
+      case _MenuSheet.checkout:
+        if (ordering == null) return null;
+        return CheckoutSheet(
+          key: const ValueKey('checkout'),
+          session: ordering,
+          onClose: _closeSheet,
+          onBack: () => setState(() => _sheet = _MenuSheet.cart),
+          businessId: widget.embedded ? null : data.business.id,
+        );
+      case _MenuSheet.combo:
+        final combo = _combo;
+        if (ordering == null || combo == null) return null;
+        return ComboSheet(
+          key: ValueKey('combo-${combo.id}'),
+          combo: combo,
+          ordering: ordering,
+          onClose: _closeSheet,
+        );
+      case _MenuSheet.reserve:
+        return ReserveSheet(
+          key: const ValueKey('reserve'),
+          businessId: data.business.id,
+          branchId: data.branch.id,
+          onClose: _closeSheet,
+        );
+      case _MenuSheet.account:
+        return AccountSheet(
+          key: const ValueKey('account'),
+          data: data,
+          ordering: ordering,
+          onClose: _closeSheet,
+          onReordered: () => setState(() => _sheet = _MenuSheet.cart),
+          onOpenItem: (item) => setState(() {
+            _sheet = _MenuSheet.none;
+            _item = item;
+          }),
+        );
       case _MenuSheet.info:
         return InfoSheet(key: const ValueKey('info'), data: data, onClose: _closeSheet);
       case _MenuSheet.branches:
@@ -185,6 +256,8 @@ class _PublicMenuViewState extends State<PublicMenuView> {
     final showFilters = derived.filters.isNotEmpty || derived.hasUnavailable;
     final bottomInset = widget.embedded ? 0.0 : MediaQuery.paddingOf(context).bottom;
     final switchBranches = data.hasMultipleBranches && widget.onSelectBranch != null;
+    final ordering = widget.ordering;
+    final canOrder = ordering != null && ordering.canOrder;
 
     final slivers = <Widget>[
       SliverToBoxAdapter(
@@ -198,6 +271,14 @@ class _PublicMenuViewState extends State<PublicMenuView> {
           ),
         ),
       ),
+      if (!widget.embedded)
+        SliverToBoxAdapter(
+          child: CustomerActionsBar(
+            data: data,
+            onReserve: () => setState(() => _sheet = _MenuSheet.reserve),
+            onAccount: () => setState(() => _sheet = _MenuSheet.account),
+          ),
+        ),
       SliverPersistentHeader(
         pinned: true,
         delegate: MenuControlsDelegate(
@@ -210,6 +291,10 @@ class _PublicMenuViewState extends State<PublicMenuView> {
           onRoot: _selectRoot,
         ),
       ),
+      if (canOrder)
+        SliverToBoxAdapter(child: RecentOrdersStrip(branchId: ordering.branchId)),
+      if (canOrder && !narrowed && activeRoot == null)
+        SliverToBoxAdapter(child: OffersStrip(branchId: ordering.branchId)),
       if (showFilters)
         SliverToBoxAdapter(
           child: Padding(
@@ -227,6 +312,16 @@ class _PublicMenuViewState extends State<PublicMenuView> {
         SliverToBoxAdapter(
           child: HighlightsRails(rails: derived.rails, onOpen: (item) => setState(() => _item = item)),
         ),
+      if (canOrder && !narrowed && activeRoot == null)
+        SliverToBoxAdapter(
+          child: CombosSection(
+            branchId: ordering.branchId,
+            onOpen: (combo) => setState(() {
+              _combo = combo;
+              _sheet = _MenuSheet.combo;
+            }),
+          ),
+        ),
       if (narrowed && visible.isNotEmpty)
         SliverToBoxAdapter(
           child: Padding(
@@ -242,7 +337,7 @@ class _PublicMenuViewState extends State<PublicMenuView> {
           child: _EmptyResults(hasDishes: data.items.isNotEmpty, onClear: narrowed || activeRoot != null ? _clearFilters : null),
         ),
       for (final section in visible) ..._sectionSlivers(section, look),
-      SliverToBoxAdapter(child: SizedBox(height: 40 + bottomInset)),
+      SliverToBoxAdapter(child: SizedBox(height: 40 + bottomInset + (canOrder ? 84 : 0))),
     ];
 
     return MenuScope(
@@ -257,15 +352,36 @@ class _PublicMenuViewState extends State<PublicMenuView> {
           child: MenuSheetHost(
             sheet: _sheetWidget(data),
             onDismiss: _closeSheet,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 760),
-                child: CustomScrollView(
-                  controller: _scroll,
-                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  slivers: slivers,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: CustomScrollView(
+                        controller: _scroll,
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        slivers: slivers,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                if (canOrder)
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 12 + bottomInset,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: CartBar(
+                          session: ordering,
+                          onOpen: () => setState(() => _sheet = _MenuSheet.cart),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

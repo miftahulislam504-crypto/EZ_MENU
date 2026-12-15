@@ -8,6 +8,7 @@ import '../../app/routes.dart';
 import '../../core/supabase/error_text.dart';
 import '../../core/theme/menu_palette.dart';
 import '../../core/widgets/widgets.dart';
+import '../ordering/ordering_host.dart';
 import 'public_menu_logic.dart';
 import 'public_menu_models.dart';
 import 'public_menu_repository.dart';
@@ -94,11 +95,15 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
           onRetry: () => ref.invalidate(publicMenuProvider(_request)),
         );
       } else {
-        body = PublicMenuView(
+        body = OrderingHost(
           data: loaded,
-          initialBangla: _savedBangla,
-          onLanguageChanged: _saveLanguage,
-          onSelectBranch: (branch) => context.go(AppRoutes.publicMenu(loaded.business.slug, branch.slug)),
+          builder: (context, ordering) => PublicMenuView(
+            data: loaded,
+            ordering: ordering,
+            initialBangla: _savedBangla,
+            onLanguageChanged: _saveLanguage,
+            onSelectBranch: (branch) => context.go(AppRoutes.publicMenu(loaded.business.slug, branch.slug)),
+          ),
         );
       }
     }

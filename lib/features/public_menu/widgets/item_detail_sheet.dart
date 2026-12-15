@@ -5,6 +5,11 @@ import '../../../core/logic/pricing.dart';
 import '../../../core/logic/localized.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/images.dart';
+import '../../account/widgets/favourite_button.dart';
+import '../../ordering/cart_builders.dart';
+import '../../ordering/cart_logic.dart';
+import '../../ordering/ordering_session.dart';
+import '../../ordering/widgets/quantity_stepper.dart';
 import '../public_menu_logic.dart';
 import '../public_menu_models.dart';
 import 'menu_item_card.dart';
@@ -13,13 +18,18 @@ import 'menu_sheet.dart';
 
 /// Everything about one dish: pictures, description, ingredients, allergens,
 /// nutrition and, for dishes with sizes or add-ons, the choices with the price
-/// updating as the customer picks. There is no cart in this phase, so the bar
-/// at the bottom only shows the price for the chosen options.
+/// updating as the customer picks. When the branch takes orders ([ordering] is
+/// given) the bar at the bottom adds the dish to the cart; otherwise it only
+/// shows the price for the chosen options.
 class ItemDetailSheet extends StatefulWidget {
-  const ItemDetailSheet({super.key, required this.item, required this.onClose});
+  const ItemDetailSheet({super.key, required this.item, required this.onClose, this.ordering, this.businessId});
 
   final PublicItem item;
   final VoidCallback onClose;
+  final OrderingSession? ordering;
+
+  /// When given, a signed in customer sees a heart to save the dish.
+  final String? businessId;
 
   @override
   State<ItemDetailSheet> createState() => _ItemDetailSheetState();
@@ -27,9 +37,31 @@ class ItemDetailSheet extends StatefulWidget {
 
 class _ItemDetailSheetState extends State<ItemDetailSheet> {
   late Map<String, Set<String>> _selections = initialSelections(widget.item);
+  final TextEditingController _note = TextEditingController();
+  int _quantity = 1;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
 
   void _toggle(PublicOptionGroup group, String optionId) {
     setState(() => _selections = toggleOption(_selections, group, optionId));
+  }
+
+  void _addToCart() {
+    final ordering = widget.ordering;
+    if (ordering == null) return;
+    final line = cartLineFor(
+      widget.item,
+      _selections,
+      quantity: _quantity,
+      note: _note.text,
+    );
+    final status = ordering.cart.add(line);
+    if (status == CartAddStatus.full) return;
+    widget.onClose();
   }
 
   @override
@@ -41,11 +73,23 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
     final hasChoices = groups.isNotEmpty;
     final breakdown = priceFor(item, _selections);
     final unavailable = availabilityLabel(item, bangla: bangla);
+    final ordering = widget.ordering;
+    final canAdd = ordering != null && ordering.canOrder && item.availability.canOrder;
 
     return MenuSheetFrame(
       title: bangla ? 'খাবারের বিবরণ' : 'Dish details',
       onClose: widget.onClose,
-      footer: _PriceBar(item: item, breakdown: breakdown, groups: groups, hasChoices: hasChoices, unavailable: unavailable),
+      footer: canAdd
+          ? _AddBar(
+              item: item,
+              breakdown: breakdown,
+              groups: groups,
+              quantity: _quantity,
+              cartFull: ordering.cart.lines.length >= kMaxCartLines,
+              onQuantity: (value) => setState(() => _quantity = value),
+              onAdd: _addToCart,
+            )
+          : _PriceBar(item: item, breakdown: breakdown, groups: groups, hasChoices: hasChoices, unavailable: unavailable),
       body: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 8),
         child: Column(
@@ -54,7 +98,7 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
             if (item.imageUrls.isNotEmpty) _Gallery(urls: item.imageUrls),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: _Summary(item: item, unavailable: unavailable),
+              child: _Summary(item: item, unavailable: unavailable, businessId: widget.businessId),
             ),
             if (hasChoices)
               for (final group in groups)
@@ -66,6 +110,11 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
                     onToggle: (id) => _toggle(group, id),
                   ),
                 ),
+            if (canAdd)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+                child: _NoteField(controller: _note),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
               child: _Details(item: item),
@@ -147,10 +196,11 @@ class _GalleryState extends State<_Gallery> {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.item, required this.unavailable});
+  const _Summary({required this.item, required this.unavailable, this.businessId});
 
   final PublicItem item;
   final String? unavailable;
+  final String? businessId;
 
   @override
   Widget build(BuildContext context) {
@@ -163,7 +213,15 @@ class _Summary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(itemDisplayName(item, bangla: bangla), style: menu.text(22, weight: FontWeight.w800, height: 1.25)),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(itemDisplayName(item, bangla: bangla), style: menu.text(22, weight: FontWeight.w800, height: 1.25)),
+            ),
+            if (businessId != null) FavouriteButton(businessId: businessId!, itemId: item.id),
+          ],
+        ),
         const SizedBox(height: 8),
         MenuPriceLine(item: item, size: 17),
         if (unavailable != null || labels.isNotEmpty) ...[
@@ -518,6 +576,158 @@ class _PriceBar extends StatelessWidget {
                   ),
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A short note for the kitchen ("no onion", "extra spicy").
+class _NoteField extends StatelessWidget {
+  const _NoteField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final menu = context.menu;
+    final bangla = menu.bangla;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          bangla ? 'রান্নাঘরের জন্য নোট' : 'Note for the kitchen',
+          style: menu.text(13, weight: FontWeight.w800, color: menu.palette.muted),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          maxLength: 300,
+          maxLines: 2,
+          minLines: 1,
+          textInputAction: TextInputAction.done,
+          style: menu.text(14.5),
+          decoration: InputDecoration(
+            hintText: bangla ? 'যেমন: পেঁয়াজ ছাড়া, ঝাল কম' : 'For example: no onion, less spicy',
+            hintStyle: menu.text(14.5, color: menu.palette.muted),
+            counterText: '',
+            filled: true,
+            fillColor: menu.palette.surface,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: menu.brand, width: 1.5),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Quantity and the Add to cart button, with what is still missing when the
+/// choices are not complete.
+class _AddBar extends StatelessWidget {
+  const _AddBar({
+    required this.item,
+    required this.breakdown,
+    required this.groups,
+    required this.quantity,
+    required this.cartFull,
+    required this.onQuantity,
+    required this.onAdd,
+  });
+
+  final PublicItem item;
+  final PriceBreakdown breakdown;
+  final List<PublicOptionGroup> groups;
+  final int quantity;
+  final bool cartFull;
+  final ValueChanged<int> onQuantity;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final menu = context.menu;
+    final bangla = menu.bangla;
+    String? problem;
+    if (breakdown.issues.isNotEmpty) {
+      final issue = breakdown.issues.first;
+      for (final group in groups) {
+        if (group.id == issue.groupId) problem = selectionProblemText(issue, group, bangla: bangla);
+      }
+    }
+    if (problem == null && cartFull) {
+      problem = bangla
+          ? 'কার্টে আর আইটেম যোগ করা যাবে না'
+          : 'The cart cannot hold more different items';
+    }
+    final enabled = problem == null && breakdown.isValid;
+    final total = formatMoney(breakdown.lineTotal(quantity), currency: menu.currency, bangla: bangla);
+    return Container(
+      decoration: BoxDecoration(
+        color: menu.palette.paper,
+        border: Border(top: BorderSide(color: menu.palette.line)),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (problem != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  problem,
+                  style: menu.text(12.5, weight: FontWeight.w700, color: menu.palette.caution),
+                ),
+              ),
+            Row(
+              children: [
+                QuantityStepper(value: quantity, onChanged: onQuantity),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SizedBox(
+                    height: 50,
+                    child: FilledButton(
+                      onPressed: enabled ? onAdd : null,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: menu.brand,
+                        foregroundColor: menu.onBrand,
+                        disabledBackgroundColor: menu.palette.line,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              bangla ? 'কার্টে যোগ করুন' : 'Add to cart',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: menu.text(15, weight: FontWeight.w800, color: enabled ? menu.onBrand : menu.palette.muted),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            total,
+                            style: withTabularFigures(
+                              menu.text(15, weight: FontWeight.w800, color: enabled ? menu.onBrand : menu.palette.muted),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),

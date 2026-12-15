@@ -21,7 +21,7 @@ class BranchSwitcher extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final branch = ref.watch(selectedBranchProvider);
     final branches =
-        ref.watch(branchesProvider).valueOrNull ?? const <Branch>[];
+        ref.watch(accessibleBranchesProvider).valueOrNull ?? const <Branch>[];
     if (branch == null) return const SizedBox.shrink();
 
     final canSwitch = branches.length > 1;
