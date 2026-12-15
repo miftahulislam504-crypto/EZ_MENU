@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/logic/access.dart';
+import '../../core/session/session_providers.dart';
 import '../../core/widgets/widgets.dart';
 import '../segments/segment_widgets.dart';
 import 'campaign_edit_screen.dart';
