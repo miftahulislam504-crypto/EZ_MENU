@@ -1,0 +1,25 @@
+# Only what the Phase 2 Edge Functions need. `supabase init` adds the rest.
+project_id = "ez-menu"
+
+# The gateway and the scheduler cannot send a Supabase login, so these three
+# check what they receive themselves: the gateway's answer is validated with an
+# API call, the dispatcher needs DISPATCH_SECRET, and payments-init only acts on
+# an order's secret token.
+[functions.payments-init]
+verify_jwt = false
+
+[functions.payments-callback]
+verify_jwt = false
+
+[functions.notifications-dispatch]
+verify_jwt = false
+
+[functions.campaigns-run]
+verify_jwt = false
+
+# The sender needs DISPATCH_SECRET, the receiver checks the inbound key of a connection itself.
+[functions.integrations-dispatch]
+verify_jwt = false
+
+[functions.integrations-inbound]
+verify_jwt = false

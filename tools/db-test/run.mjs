@@ -7,9 +7,13 @@
 // storage schemas, the anon / authenticated roles and Supabase's default grants.
 
 import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runPhase2 } from './phase2.mjs';
+import { runPhase3 } from './phase3.mjs';
+import { runPhase4 } from './phase4.mjs';
+import { runEdge } from './edge.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = process.env.MIGRATIONS_DIR ?? join(here, '..', '..', 'supabase', 'migrations');
@@ -139,7 +143,14 @@ await db.exec(`
 
 // ---------------------------------------------------------------------------
 section('Migrations');
-const files = readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
+// Phase 5 slices (kitchen, integrations, growth, brands, insights) can be run alone while they are
+// being built:  P5_ONLY=kitchen node run.mjs   (comma list). Unset runs every migration and module.
+const P5_SLICES = ['kitchen', 'integrations', 'growth', 'brands', 'insights'];
+const p5Only = (process.env.P5_ONLY ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+const files = readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).filter((f) => {
+  if (p5Only.length === 0 || !f.includes('_phase5_')) return true;
+  return p5Only.some((s) => f.includes(`_phase5_${s}`));
+}).sort();
 for (const f of files) {
   try {
     await db.exec(readFileSync(join(migrationsDir, f), 'utf8'));
@@ -310,7 +321,8 @@ eq(burger.option_groups.length, 2, 'burger has two option groups');
 eq(burger.option_groups[0].price_mode, 'absolute', 'size group is absolute priced');
 eq(burger.option_groups[0].options.map((o) => o.name_en), ['Regular', 'Large'], 'options keep their order');
 eq(burger.availability, 'available', 'item is available by default');
-eq(m.status.status, 'closed', 'status is included');
+// The fixture has Saturday hours, so the answer depends on the day the tests run.
+ok(['open', 'closed'].includes(m.status.status) && typeof m.status.is_open === 'boolean', 'status is included');
 eq(m.context.kind, 'menu', 'plain slug access has menu context');
 eq((await menu('spice-garden', 'banani')).branch.slug, 'banani', 'resolves a specific branch');
 eq((await menu('nope')).error, 'not_found', 'unknown business');
@@ -530,6 +542,20 @@ ok((await asAnon(() => val(`select public.get_public_menu('spice-garden')`))).bu
 ok((await asAnon(() => val(`select public.branch_status($1)`, [branch]))).status !== undefined, 'anon can call branch_status');
 
 // ---------------------------------------------------------------------------
+const ctx = { db, ok, eq, throws, section, q, one, val, asUser, asAnon, A, B, bizA, bizB, branch, branch2 };
+const fixtures = await runPhase2(ctx);
+fixtures.edge = await runEdge(ctx, fixtures);
+await runPhase3(ctx, fixtures);
+await runPhase4(ctx, fixtures);
+for (const slice of P5_SLICES) {
+  if (p5Only.length > 0 && !p5Only.includes(slice)) continue;
+  const file = join(here, `phase5_${slice}.mjs`);
+  if (!existsSync(file)) continue;
+  const mod = await import(`./phase5_${slice}.mjs`);
+  await mod.run(ctx, fixtures);
+}
+
+// ---------------------------------------------------------------------------
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) {
   console.log('\nFailures:');
@@ -538,6 +564,7 @@ if (failed > 0) {
 }
 } catch (e) {
   console.log(`\nFATAL after ${passed} passed checks: ${e.message}`);
+  if (process.env.STACK) console.log(e.stack);
   if (e.query) console.log(`  query: ${String(e.query).replace(/\s+/g, ' ').slice(0, 300)}`);
   process.exit(1);
 }

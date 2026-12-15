@@ -1,0 +1,5 @@
+name: flutter_test
+description: A tiny stand-in for package:flutter_test, used only by tools/dart-verify to run the pure-Dart unit tests where the Flutter SDK is not installed.
+publish_to: none
+environment:
+  sdk: ^3.0.0
