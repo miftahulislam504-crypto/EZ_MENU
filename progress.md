@@ -16,6 +16,14 @@ the old code again. `docs/PHASE5_STATUS.md` has the exact state and the next ste
 | D | Multi-brand management | done, tested (database), wired |
 | E | Advanced exports and business insights | done, tested (database, edge and Dart logic), wired |
 
+### Round 2026-12-16 (forms): form pages showed only the save button
+
+- Cause: the `Center` in `StickyActionBar` (`core/widgets/layout.dart`) filled the Scaffold's whole height, so the
+  bottom bar covered the app bar and the form on every page that uses it.
+- Fix: `heightFactor: 1` on that `Center`. No screen files changed.
+- Verification: pure Dart tests and analyzer script only. No Flutter SDK here, so the layout itself has not been
+  run; check a form page after the web build.
+
 ### Round 2026-12-16 (later): Home hero removed, left rail fix
 
 - Home: the green hero card is removed on phone and wide layouts (`features/home/home_screen.dart`). Today's numbers

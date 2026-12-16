@@ -412,7 +412,10 @@ class StickyActionBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
+        // A Scaffold offers its bottom bar the whole screen height. Without
+        // heightFactor the Center takes all of it and hides the form.
         child: Center(
+          heightFactor: 1,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: maxWidth),
             child: Padding(
