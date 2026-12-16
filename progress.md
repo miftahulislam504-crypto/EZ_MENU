@@ -16,6 +16,16 @@ the old code again. `docs/PHASE5_STATUS.md` has the exact state and the next ste
 | D | Multi-brand management | done, tested (database), wired |
 | E | Advanced exports and business insights | done, tested (database, edge and Dart logic), wired |
 
+### Round 2026-12-16 (later): Home hero removed, left rail fix
+
+- Home: the green hero card is removed on phone and wide layouts (`features/home/home_screen.dart`). Today's numbers
+  stay in the Today panel; New order stays on the Orders screen and in the left rail.
+- Left rail: it showed only Help and Sign out when `get_my_access` failed. It now falls back to the built-in role
+  (`railAccess` in `shell_tabs.dart`, used by `app_shell.dart`), as the order buttons already do.
+- Open: the live site also lacks the Kitchen and Tables tabs and the Kitchen and floor / Growth groups in More, which
+  points to `get_my_access` failing there. Check that all migrations in `supabase/migrations` are applied.
+- Verification: pure Dart tests 2105 passed (3 new), analyzer script shows no new findings. Not compiled with Flutter.
+
 ### Round 2026-12-16: logo, light only, new layout, Phase 5 wiring
 
 Logo
