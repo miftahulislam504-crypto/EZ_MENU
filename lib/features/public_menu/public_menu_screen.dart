@@ -113,7 +113,7 @@ class _PublicMenuScreenState extends ConsumerState<PublicMenuScreen> {
       title: title,
       color: palette?.ink ?? Colors.black,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: (palette?.isDark ?? false) ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        value: SystemUiOverlayStyle.dark,
         child: Scaffold(
           backgroundColor: palette?.paper,
           body: SafeArea(bottom: false, child: body),

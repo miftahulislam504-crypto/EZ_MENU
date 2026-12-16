@@ -116,7 +116,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const BrandMark(size: 52),
+                  const BrandMark(size: 76),
                   const SizedBox(height: Sp.lg),
                   Text('Enter your PIN', style: context.textStyles.headlineSmall),
                   const SizedBox(height: 4),

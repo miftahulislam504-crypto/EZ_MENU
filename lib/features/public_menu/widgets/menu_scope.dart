@@ -26,8 +26,8 @@ class MenuLook {
   final bool isGrid;
   final TextStyle baseText;
 
-  /// Brand colour for text and icons, lightened on a dark menu.
-  Color get accent => palette.accentFor(brand);
+  /// Brand colour for text and icons.
+  Color get accent => brand;
 
   /// Readable colour on a filled brand surface.
   Color get onBrand => MenuPalette.onBrand(brand);

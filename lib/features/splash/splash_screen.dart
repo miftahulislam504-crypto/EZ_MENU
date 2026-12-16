@@ -27,7 +27,7 @@ class SplashScreen extends ConsumerWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    BrandMark(size: 64),
+                    BrandMark(size: 96),
                     SizedBox(height: Sp.xl),
                     SizedBox(
                       width: 22,

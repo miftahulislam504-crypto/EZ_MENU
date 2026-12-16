@@ -1,3 +1,4 @@
+import '../../app/routes.dart';
 import '../../core/logic/access.dart';
 
 /// The places the navigation bar can lead to. Pure Dart so the rules are
@@ -85,4 +86,61 @@ int selectedTabPosition(List<ShellTab> tabs, int currentBranchIndex) {
   if (position >= 0) return position;
   final more = tabs.indexOf(ShellTab.more);
   return more >= 0 ? more : 0;
+}
+
+/// Quick links in the slim rail beside the content on wide screens. They go to
+/// places that are used often but are not a tab of their own.
+enum ShellShortcut {
+  newOrder('New order', AppRoutes.orderNew),
+  deliveries('Deliveries', AppRoutes.delivery),
+  reservations('Reservations', AppRoutes.reservations),
+  customers('Customers', AppRoutes.customers),
+  offers('Offers', AppRoutes.offers),
+  reports('Reports', AppRoutes.reports),
+  team('Team', AppRoutes.staff);
+
+  const ShellShortcut(this.label, this.path);
+  final String label;
+  final String path;
+}
+
+/// The shortcuts this person may use, in rail order. Nothing is shown until the
+/// permissions are known, so the rail does not flash links that then vanish.
+List<ShellShortcut> visibleShortcuts(AccessProfile access) {
+  if (!access.active) return const <ShellShortcut>[];
+  return [
+    if (access.has(Perm.ordersCreate)) ShellShortcut.newOrder,
+    if (access.hasAny(const [Perm.deliveryManage, Perm.ordersOperate])) ShellShortcut.deliveries,
+    if (access.has(Perm.tablesOperate)) ShellShortcut.reservations,
+    if (access.has(Perm.customersContact)) ShellShortcut.customers,
+    if (access.has(Perm.discountApprove)) ShellShortcut.offers,
+    if (access.has(Perm.reportsView)) ShellShortcut.reports,
+    if (access.has(Perm.staffManage)) ShellShortcut.team,
+  ];
+}
+
+/// The shortcut whose page [location] is on or under, if any. The longest
+/// matching path wins.
+ShellShortcut? activeShortcut(String location) {
+  final path = Uri.tryParse(location)?.path ?? location;
+  ShellShortcut? best;
+  for (final shortcut in ShellShortcut.values) {
+    final matches = path == shortcut.path || path.startsWith('${shortcut.path}/');
+    if (matches && (best == null || shortcut.path.length > best.path.length)) best = shortcut;
+  }
+  return best;
+}
+
+/// Up to two capital letters for the avatar: the first letters of the first two
+/// words of the name, else the first letter of the email, else `?`.
+String initialsOf(String? name, String? email) {
+  final words = (name ?? '').trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (words.isNotEmpty) {
+    final first = String.fromCharCode(words.first.runes.first);
+    final second = words.length > 1 ? String.fromCharCode(words[1].runes.first) : '';
+    return (first + second).toUpperCase();
+  }
+  final mail = (email ?? '').trim();
+  if (mail.isNotEmpty) return String.fromCharCode(mail.runes.first).toUpperCase();
+  return '?';
 }

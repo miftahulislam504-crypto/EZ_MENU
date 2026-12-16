@@ -12,6 +12,7 @@ import '../../core/widgets/widgets.dart';
 import '../ordering/growth_logic.dart';
 import '../ordering/order_labels.dart';
 import '../ordering/order_models.dart';
+import '../printing/print_on_printer_sheet.dart';
 import '../receipt/receipt_sheet.dart';
 import 'order_actions.dart';
 import 'order_board_controller.dart';
@@ -134,6 +135,35 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     }
   }
 
+  /// Sends the kitchen ticket or the receipt to one of the branch printers.
+  Future<void> _printOnPrinter(OrderView view) async {
+    final branchId = view.order.branchId;
+    if (branchId == null) return;
+    final kind = await showAppSheet<String>(
+      context,
+      title: 'Print order #${view.order.orderNo}',
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.only(bottom: Sp.lg),
+        child: Column(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.soup_kitchen_outlined),
+              title: const Text('Kitchen ticket'),
+              onTap: () => Navigator.of(sheetContext).pop('kitchen_ticket'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.receipt_long_outlined),
+              title: const Text('Receipt'),
+              onTap: () => Navigator.of(sheetContext).pop('receipt'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (kind == null || !mounted) return;
+    await showPrintOnPrinterSheet(context, ref, orderId: view.order.id, branchId: branchId, kind: kind);
+  }
+
   Future<void> _moreActions(List<SecondaryAction> actions, OrderView view) async {
     final picked = await showAppSheet<SecondaryAction>(
       context,
@@ -249,6 +279,12 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       maxWidth: 1100,
       onRefresh: () => _load(quiet: true),
       actions: [
+        if (can.canOperate && order.branchId != null)
+          IconButton(
+            tooltip: 'Print on a printer',
+            icon: const Icon(Icons.print_outlined),
+            onPressed: () => _printOnPrinter(view),
+          ),
         IconButton(
           tooltip: 'Receipt',
           icon: const Icon(Icons.receipt_long_outlined),

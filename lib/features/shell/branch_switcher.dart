@@ -12,10 +12,13 @@ import '../../core/widgets/widgets.dart';
 /// With a single branch it is a plain label. Menu, QR and table screens all
 /// follow [selectedBranchProvider].
 class BranchSwitcher extends ConsumerWidget {
-  const BranchSwitcher({super.key, this.expand = false});
+  const BranchSwitcher({super.key, this.expand = false, this.compact = false});
 
-  /// Fills the available width (used in the navigation rail).
+  /// Fills the available width.
   final bool expand;
+
+  /// Only an icon (the branch name is its tooltip), for a crowded top bar.
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,6 +29,16 @@ class BranchSwitcher extends ConsumerWidget {
 
     final canSwitch = branches.length > 1;
     final palette = context.palette;
+
+    if (compact) {
+      return IconButton(
+        tooltip: canSwitch ? 'Switch branch, current ${branch.name}' : 'Branch: ${branch.name}',
+        onPressed: canSwitch
+            ? () => _openSheet(context, ref, branches, branch)
+            : () => showToast(context, 'You are working in ${branch.name}'),
+        icon: const Icon(Icons.storefront_outlined),
+      );
+    }
 
     final label = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,

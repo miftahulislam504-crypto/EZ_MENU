@@ -81,7 +81,7 @@ class _BrandingFormState extends ConsumerState<_BrandingForm> {
       'allergen_bn': b.allergenNoticeBn,
     });
     _color = hexToColor(b.brandColor);
-    _theme = b.menuTheme;
+    _theme = MenuPalette.normalizeName(b.menuTheme);
     _layout = b.menuLayout;
     _soldOut = b.soldOutDisplay;
     _c['hex'].addListener(_hexChanged);
@@ -202,7 +202,6 @@ class _BrandingFormState extends ConsumerState<_BrandingForm> {
                   options: const [
                     ChoiceOption(value: 'light', label: 'Light'),
                     ChoiceOption(value: 'warm', label: 'Warm'),
-                    ChoiceOption(value: 'dark', label: 'Dark'),
                   ],
                 ),
                 SegmentedChoice<String>(
@@ -349,7 +348,7 @@ class _HeaderPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = MenuPalette.of(theme);
-    final accent = palette.accentFor(color);
+    final accent = color;
     return Padding(
       padding: const EdgeInsets.only(bottom: Sp.xl),
       child: Column(

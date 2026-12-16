@@ -50,7 +50,7 @@ class AuthScaffold extends StatelessWidget {
                 if (!split)
                   const Padding(
                     padding: EdgeInsets.only(bottom: Sp.xl),
-                    child: BrandMark(size: 44),
+                    child: BrandMark(size: 60),
                   ),
                 Text(title, style: context.textStyles.headlineMedium),
                 if (subtitle != null) ...[
@@ -102,7 +102,7 @@ class _BrandPanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              const BrandMark(size: 44, inverted: true),
+              const BrandMark(size: 48, inverted: true),
               const SizedBox(width: Sp.md),
               Text(
                 'EZ Menu',

@@ -3,13 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
+import '../../core/logic/access.dart';
 import '../../core/session/session_providers.dart';
+import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/widgets.dart';
 import '../kitchen/kitchen_providers.dart';
 import '../orders/order_board_controller.dart';
 import '../printing/print_agent.dart';
 import '../tables/tables_providers.dart';
-import 'branch_switcher.dart';
+import 'shell_chrome.dart';
 import 'shell_tabs.dart';
 
 class _TabLook {
@@ -33,8 +35,10 @@ const int _ordersTab = 1;
 
 /// Navigation frame for the signed-in dashboard.
 ///
-/// Phones get a bottom bar (hidden on nested screens so forms have room);
-/// tablets and desktop get a side rail that stays visible.
+/// Phones get a floating bar at the bottom (hidden on nested screens so forms
+/// have room). Tablets and desktop get glass pills at the top (logo, tabs,
+/// branch and alerts, profile) and a slim rail of quick links on the left; the
+/// pages sit on a soft canvas between them.
 ///
 /// The shell also keeps the live order board running, so the new-order sound
 /// and the badge on the Orders tab work from every screen of the dashboard.
@@ -60,15 +64,18 @@ class AppShell extends ConsumerWidget {
     );
   }
 
-  /// A tab icon. Orders shows the orders waiting to be accepted, Kitchen the
-  /// dishes in the queue and Tables the guests who are waiting for someone.
-  Widget _icon(ShellTab tab, bool selected, _Badges badges) {
-    final look = _looks[tab]!;
-    final icon = Icon(selected ? look.selectedIcon : look.icon);
-    final count = badges.of(tab);
-    if (count <= 0) return icon;
-    return Badge(label: Text(count > 99 ? '99+' : '$count'), child: icon);
-  }
+  /// What the navigation shows for each tab. Orders shows the orders waiting to
+  /// be accepted, Kitchen the dishes in the queue and Tables the guests who are
+  /// waiting for someone.
+  List<ShellNavEntry> _entries(List<ShellTab> tabs, _Badges badges) => [
+        for (final tab in tabs)
+          ShellNavEntry(
+            label: tab.label,
+            icon: _looks[tab]!.icon,
+            selectedIcon: _looks[tab]!.selectedIcon,
+            count: badges.of(tab),
+          ),
+      ];
 
   void _announce(BuildContext context, WidgetRef ref) {
     final board = ref.read(orderBoardProvider);
@@ -119,7 +126,7 @@ class AppShell extends ConsumerWidget {
       tables: tabs.contains(ShellTab.tables) ? ref.watch(tablesBadgeProvider) : 0,
     );
     final selected = selectedTabPosition(tabs, navigationShell.currentIndex);
-    if (wide) return _wideLayout(context, tabs, selected, badges);
+    if (wide) return _wideLayout(context, tabs, selected, badges, access);
     return _compactLayout(context, tabs, selected, badges);
   }
 
@@ -129,74 +136,119 @@ class AppShell extends ConsumerWidget {
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: showBar
-          ? NavigationBar(
-              selectedIndex: selected,
-              onDestinationSelected: (i) => _select(tabs, i),
-              height: 68,
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              destinations: [
-                for (final tab in tabs)
-                  NavigationDestination(
-                    icon: _icon(tab, false, badges),
-                    selectedIcon: _icon(tab, true, badges),
-                    label: tab.label,
-                  ),
-              ],
+          ? ShellFloatingBar(
+              entries: _entries(tabs, badges),
+              selected: selected,
+              onSelect: (i) => _select(tabs, i),
             )
           : null,
     );
   }
 
-  Widget _wideLayout(BuildContext context, List<ShellTab> tabs, int selected, _Badges badges) {
-    final extended = context.isWide;
+  Widget _wideLayout(
+    BuildContext context,
+    List<ShellTab> tabs,
+    int selected,
+    _Badges badges,
+    AccessProfile access,
+  ) {
+    // From 1100 px the dashboard sits in a rounded frame, like a window.
+    final framed = context.isWide;
     return Scaffold(
-      body: Row(
-        children: [
-          NavigationRail(
-            extended: extended,
-            minExtendedWidth: 232,
-            selectedIndex: selected,
-            onDestinationSelected: (i) => _select(tabs, i),
-            backgroundColor: context.colors.surface,
-            leading: Padding(
-              padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.lg, Sp.sm, Sp.lg),
+      backgroundColor: framed ? const Color(0xFFE4E9E2) : AppColors.paper,
+      body: Padding(
+        padding: EdgeInsets.all(framed ? 14 : 0),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(framed ? 36 : 0),
+          child: GlassCanvas(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const BrandMark(size: 36),
-                      if (extended) ...[
-                        const SizedBox(width: Sp.md),
-                        Text('EZ Menu', style: context.textStyles.titleLarge),
-                      ],
-                    ],
-                  ),
-                  if (extended) ...[
-                    const SizedBox(height: Sp.lg),
-                    const SizedBox(
-                      width: 200,
-                      child: BranchSwitcher(expand: true),
+                  ShellTopBar(
+                    entries: _entries(tabs, badges),
+                    selected: selected,
+                    onSelect: (i) => _select(tabs, i),
+                    ordersCount: badges.orders,
+                    onOpenOrders: () => navigationShell.goBranch(
+                      tabs.contains(ShellTab.orders) ? _ordersTab : ShellTab.home.branchIndex,
                     ),
-                  ],
+                  ),
+                  const SizedBox(height: Sp.lg),
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ShellRail(shortcuts: visibleShortcuts(access), location: location),
+                        const SizedBox(width: Sp.sm),
+                        Expanded(child: _ShellContent(child: navigationShell)),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
-            destinations: [
-              for (final tab in tabs)
-                NavigationRailDestination(
-                  icon: _icon(tab, false, badges),
-                  selectedIcon: _icon(tab, true, badges),
-                  label: Text(tab.label),
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                ),
-            ],
           ),
-          VerticalDivider(width: 1, color: context.palette.line),
-          Expanded(child: navigationShell),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+/// Pages that go instantly. Pages in the wide frame are see-through (the canvas
+/// shows behind them), so a slide or fade would show two pages at once.
+class _InstantTransitions extends PageTransitionsBuilder {
+  const _InstantTransitions();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
+}
+
+PageTransitionsTheme _instantPages() => const PageTransitionsTheme(
+  builders: <TargetPlatform, PageTransitionsBuilder>{
+    TargetPlatform.android: _InstantTransitions(),
+    TargetPlatform.iOS: _InstantTransitions(),
+    TargetPlatform.macOS: _InstantTransitions(),
+    TargetPlatform.windows: _InstantTransitions(),
+    TargetPlatform.linux: _InstantTransitions(),
+    TargetPlatform.fuchsia: _InstantTransitions(),
+  },
+);
+
+/// The theme the pages see inside the wide frame: see-through page and header
+/// backgrounds, and a large page heading (the title of the page bar).
+class _ShellContent extends StatelessWidget {
+  const _ShellContent({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context);
+    final heading = (base.textTheme.headlineMedium ?? const TextStyle()).copyWith(
+      fontSize: 32,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.9,
+      height: 1.1,
+      color: AppColors.ink,
+    );
+    return Theme(
+      data: base.copyWith(
+        scaffoldBackgroundColor: Colors.transparent,
+        pageTransitionsTheme: _instantPages(),
+        appBarTheme: base.appBarTheme.copyWith(
+          backgroundColor: Colors.transparent,
+          toolbarHeight: 96,
+          titleTextStyle: heading,
+        ),
+      ),
+      child: child,
     );
   }
 }

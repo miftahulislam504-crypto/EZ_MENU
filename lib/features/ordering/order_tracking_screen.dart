@@ -882,7 +882,7 @@ class _StatusCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
       decoration: BoxDecoration(
-        color: menu.brand.withValues(alpha: menu.palette.isDark ? 0.16 : 0.08),
+        color: menu.brand.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: (stopped ? menu.palette.closed : menu.brand).withValues(alpha: 0.30)),
       ),

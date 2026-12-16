@@ -38,6 +38,7 @@ class MoreScreen extends ConsumerWidget {
     final canOffers = access.has(Perm.discountApprove);
     final canGuests = access.has(Perm.customersContact);
     final canBusiness = access.has(Perm.businessManage);
+    final canStock = access.hasAny(const [Perm.menuAvailability, Perm.kitchenOperate, Perm.reportsView]);
     final showGrowth = canReports || canOffers || canLayout || canGuests || canBusiness;
     final showOperations = canSoldOut || canLayout || canService || canReports || canPrint;
 
@@ -73,6 +74,19 @@ class MoreScreen extends ConsumerWidget {
                 leading: const IconBadge(Icons.link_rounded),
                 onTap: () => open(AppRoutes.publicLink),
               ),
+              ListRow(
+                title: 'Brands',
+                subtitle: 'Switch between your businesses and compare them',
+                leading: const IconBadge(Icons.workspaces_outlined),
+                onTap: () => open(AppRoutes.brands),
+              ),
+              if (canBusiness)
+                ListRow(
+                  title: 'Integrations',
+                  subtitle: 'Connect EZ POS, EZ ERP or your own software',
+                  leading: const IconBadge(Icons.hub_outlined),
+                  onTap: () => open(AppRoutes.integrations),
+                ),
             ],
           ),
           const SizedBox(height: Sp.xl),
@@ -260,6 +274,27 @@ class MoreScreen extends ConsumerWidget {
                     leading: const IconBadge(Icons.insights_outlined),
                     onTap: () => open(AppRoutes.reports),
                   ),
+                if (canReports)
+                  ListRow(
+                    title: 'Insights',
+                    subtitle: 'What changed, what sells and where to act',
+                    leading: const IconBadge(Icons.lightbulb_outline_rounded),
+                    onTap: () => open(AppRoutes.insights),
+                  ),
+                if (canReports)
+                  ListRow(
+                    title: 'Export centre',
+                    subtitle: 'Excel, CSV and PDF files of your reports and records',
+                    leading: const IconBadge(Icons.file_download_outlined),
+                    onTap: () => open(AppRoutes.exportCenter),
+                  ),
+                if (canReports)
+                  ListRow(
+                    title: 'Scheduled reports',
+                    subtitle: 'Email a report every day, week or month',
+                    leading: const IconBadge(Icons.schedule_send_outlined),
+                    onTap: () => open(AppRoutes.reportSchedules),
+                  ),
                 if (canOffers)
                   ListRow(
                     title: 'Offers and codes',
@@ -322,6 +357,13 @@ class MoreScreen extends ConsumerWidget {
                 leading: const IconBadge(Icons.block_rounded),
                 onTap: () => open(AppRoutes.availability),
               ),
+              if (canStock)
+                ListRow(
+                  title: 'Stock',
+                  subtitle: 'Count dishes and see what is running low',
+                  leading: const IconBadge(Icons.inventory_2_outlined),
+                  onTap: () => open(AppRoutes.stock),
+                ),
               ListRow(
                 title: 'Bulk price update',
                 subtitle: 'Raise or lower many prices at once',

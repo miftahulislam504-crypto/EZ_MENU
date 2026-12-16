@@ -67,7 +67,7 @@ class ChoiceTile extends StatelessWidget {
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
           decoration: BoxDecoration(
-            color: selected ? menu.brand.withValues(alpha: menu.palette.isDark ? 0.18 : 0.07) : menu.palette.paper,
+            color: selected ? menu.brand.withValues(alpha: 0.07) : menu.palette.paper,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected ? menu.brand : menu.palette.line,
