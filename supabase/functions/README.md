@@ -8,7 +8,9 @@ each `index.ts` only reads the request and wires things together.
 | --- | --- | --- |
 | `payments-init` | The customer's order page | Asks the database to open a pending payment, opens a session at SSLCommerz, returns the gateway page address. |
 | `payments-callback` | SSLCommerz (browser return and IPN) | Asks SSLCommerz whether the transaction is valid, then credits it through `confirm_gateway_payment`. Sends the customer back to `/o/<token>?pay=<result>`. |
-| `notifications-dispatch` | A schedule, once a minute | Sends the queued SMS and email messages. |
+| `notifications-dispatch` | A schedule, once a minute | Sends the queued SMS and email messages, including the scheduled report digests (email only). |
+
+Phase 5 adds `campaigns-run` (`CAMPAIGNS.md`), `reports-run` (`REPORTS.md`), `integrations-dispatch` and `integrations-inbound` (`INTEGRATIONS.md`).
 
 ## What is trusted
 

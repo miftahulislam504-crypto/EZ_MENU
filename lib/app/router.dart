@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/session/business_choice.dart';
 import '../core/session/models.dart';
 import '../core/session/session_providers.dart';
 import '../core/supabase/supabase_providers.dart';
@@ -11,6 +12,7 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/signup_screen.dart';
 import '../features/auth/verify_email_screen.dart';
 import '../features/booking/public_reservation_screen.dart';
+import '../features/brands/brands_screen.dart';
 import '../features/branches/branch_edit_screen.dart';
 import '../features/branches/branch_hours_screen.dart';
 import '../features/branches/branch_list_screen.dart';
@@ -24,10 +26,16 @@ import '../features/customers/customers_screen.dart';
 import '../features/delivery/delivery_screen.dart';
 import '../features/delivery/delivery_stats_screen.dart';
 import '../features/delivery/riders_screen.dart';
+import '../features/exports/export_center_screen.dart';
 import '../features/feedback/feedback_screen.dart';
 import '../features/help/help_screen.dart';
 import '../features/help/legal_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/insights/heatmap_screen.dart';
+import '../features/insights/insights_screen.dart';
+import '../features/insights/menu_engineering_screen.dart';
+import '../features/insights/report_schedules_screen.dart';
+import '../features/integrations/integrations_screen.dart';
 import '../features/kitchen/kitchen_performance_screen.dart';
 import '../features/kitchen/kitchen_screen.dart';
 import '../features/kitchen/kitchen_setup_screen.dart';
@@ -84,6 +92,7 @@ import '../features/scheduled/scheduled_screen.dart';
 import '../features/segments/segments_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/splash/splash_screen.dart';
+import '../features/stock/stock_screen.dart';
 import '../features/staff/activity_screen.dart';
 import '../features/staff/role_editor_screen.dart';
 import '../features/staff/roles_screen.dart';
@@ -104,6 +113,8 @@ class _RouterRefresh extends ChangeNotifier {
   _RouterRefresh(Ref ref) {
     ref.listen(currentSessionProvider, (_, __) => notifyListeners());
     ref.listen(businessesProvider, (_, __) => notifyListeners());
+    // Switching brand changes which business decides the setup redirect.
+    ref.listen(selectedBusinessIdProvider, (_, __) => notifyListeners());
   }
 }
 
@@ -121,6 +132,7 @@ String? decideRedirect({
   required String path,
   required bool signedIn,
   required AsyncValue<List<Business>> businesses,
+  String? selectedBusinessId,
 }) {
   if (AppRoutes.isPublic(path)) return null;
   if (path == AppRoutes.forgotPassword) return null;
@@ -134,7 +146,7 @@ String? decideRedirect({
   }
 
   final list = businesses.valueOrNull ?? const <Business>[];
-  final business = list.isEmpty ? null : list.first;
+  final business = pickBusiness(list, selectedBusinessId);
   final needsSetup = business == null || !business.onboardingComplete;
   if (needsSetup) {
     return path == AppRoutes.onboarding ? null : AppRoutes.onboarding;
@@ -160,6 +172,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       path: state.uri.path,
       signedIn: ref.read(currentSessionProvider) != null,
       businesses: ref.read(businessesProvider),
+      selectedBusinessId: ref.read(selectedBusinessIdProvider),
     ),
     errorBuilder: (context, state) => const _NotFoundScreen(),
     routes: [
@@ -334,6 +347,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) => const AvailabilityScreen(),
                   ),
                   GoRoute(
+                    path: 'stock',
+                    builder: (context, state) => const StockScreen(),
+                  ),
+                  GoRoute(
                     path: 'bulk-prices',
                     builder: (context, state) => const BulkPriceScreen(),
                   ),
@@ -400,6 +417,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) => const PublicLinkScreen(),
                   ),
                   GoRoute(
+                    path: 'brands',
+                    builder: (context, state) => const BrandsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'integrations',
+                    builder: (context, state) => const IntegrationsScreen(),
+                  ),
+                  GoRoute(
                     path: 'offers',
                     builder: (context, state) => const OffersScreen(),
                     routes: [
@@ -459,6 +484,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                       GoRoute(path: 'customers', builder: (context, state) => const CustomersReportScreen()),
                       GoRoute(path: 'demand', builder: (context, state) => const DemandReportScreen()),
                       GoRoute(path: 'branches', builder: (context, state) => const BranchReportScreen()),
+                      GoRoute(path: 'insights', builder: (context, state) => const InsightsScreen()),
+                      GoRoute(path: 'heatmap', builder: (context, state) => const HeatmapScreen()),
+                      GoRoute(path: 'menu-engineering', builder: (context, state) => const MenuEngineeringScreen()),
+                      GoRoute(path: 'export', builder: (context, state) => const ExportCenterScreen()),
+                      GoRoute(path: 'schedules', builder: (context, state) => const ReportSchedulesScreen()),
                     ],
                   ),
                   GoRoute(

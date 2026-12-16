@@ -654,6 +654,70 @@ export async function run(ctx, f) {
   eq([mp.kind, mp.period_from, mp.period_to], ['monthly', '2026-02-01', '2026-02-28'], 'and covers February');
   eq([mp.totals.orders, mp.previous.orders], [9, 0], 'nine orders in February (the previous week of the fixtures, minus the one on 1 March) and none in January');
 
+  // Sending: the dispatcher renders a queued digest with the digest renderer and sends it by email only.
+  const fnBase = '../../supabase/functions/_shared/';
+  const dispatchMod = await import(`${fnBase}dispatch.ts`);
+  const reportsMod = await import(`${fnBase}reports.ts`);
+  const mailMod = await import(`${fnBase}email.ts`);
+  const smsMod = await import(`${fnBase}sms.ts`);
+  const rpcDb = {
+    async rpc(name, args) {
+      const keys = Object.keys(args);
+      const sql = `select public.${name}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`;
+      try {
+        return { data: (await svc(() => one(sql, keys.map((k) => args[k])))).r, error: null };
+      } catch (e) {
+        return { data: null, error: { message: e.message } };
+      }
+    },
+  };
+  const mailLog = [];
+  const smsLog = [];
+  const providers = async (url, init = {}) => {
+    const reply = (status0, body) => ({ ok: status0 >= 200 && status0 < 300, status: status0, text: async () => body, json: async () => JSON.parse(body) });
+    if (url === 'https://api.resend.com/emails') { mailLog.push(JSON.parse(init.body)); return reply(200, '{"id":"1"}'); }
+    if (url.startsWith('https://sms.example/api')) { smsLog.push(init.body); return reply(200, '{}'); }
+    throw new Error(`unexpected request to ${url}`);
+  };
+  const env = (o) => (k) => o[k];
+  const ddeps = { db: rpcDb, fetch: providers, appBaseUrl: 'https://menu.example.com', sms: null,
+    email: mailMod.loadEmailConfig(env({ RESEND_API_KEY: 'rk', EMAIL_FROM: 'P5E Cafe <reports@example.com>' })) };
+  const digestRow = await one(`select locale from public.notification_outbox where recipient = 'm@example.com'`);
+  const sumD = await dispatchMod.dispatchNotifications(ddeps, 20);
+  eq(sumD, { claimed: 1, sent: 1, failed: 0 }, 'sending: the queued digest is sent');
+  eq([mailLog.length, mailLog[0]?.to, mailLog[0]?.from], [1, ['m@example.com'], 'P5E Cafe <reports@example.com>'], 'sending: it goes out by email through the provider');
+  const monthWord = digestRow.locale === 'bn' ? 'মাসিক রিপোর্ট' : 'Monthly report';
+  ok(mailLog[0].subject.includes(monthWord) && mailLog[0].html.includes(monthWord) && mailLog[0].text.length > 40,
+    'sending: subject, html and text come from the digest renderer, in the language of the business');
+  eq(await val(`select status from public.notification_outbox where recipient = 'm@example.com'`), 'sent', 'sending: the row is marked sent');
+  eq(await dispatchMod.dispatchNotifications(ddeps, 20), { claimed: 0, sent: 0, failed: 0 }, 'sending: nothing is sent twice');
+
+  // A digest is never sent as an SMS, and a payload without totals is never sent at all.
+  const queueDigest = (channel, recipient, payload) => q(
+    `insert into public.notification_outbox (business_id, order_id, channel, recipient, template, locale, payload)
+     values ($1, null, $2, $3, 'report_digest', 'en', $4::jsonb)`, [biz, channel, recipient, JSON.stringify(payload)]);
+  await queueDigest('sms', '01711000099', mp);
+  await queueDigest('email', 'empty@example.com', { kind: 'daily' });
+  mailLog.length = 0;
+  const smsDeps = { ...ddeps, sms: smsMod.loadSmsConfig(env({ SMS_API_URL: 'https://sms.example/api', SMS_API_KEY: 'K', SMS_SENDER_ID: 'EZ' })) };
+  const sumBad = await dispatchMod.dispatchNotifications(smsDeps, 20);
+  eq([sumBad.claimed, sumBad.sent, sumBad.failed, mailLog.length, smsLog.length], [2, 0, 2, 0, 0], 'sending: an SMS digest and an empty digest are both refused and nothing leaves');
+  eq(await q(`select recipient, status, last_error from public.notification_outbox where status <> 'sent' order by recipient`),
+    [{ recipient: '01711000099', status: 'pending', last_error: 'Report digests are sent by email only' },
+     { recipient: 'empty@example.com', status: 'pending', last_error: 'Unknown message template: report_digest' }],
+    'sending: each refusal is written to the row so it can be seen and retried');
+  await q(`delete from public.notification_outbox`);
+
+  // The scheduler wrapper
+  const ranD = await reportsMod.runDueReportSchedules(rpcDb);
+  // The wrapper runs at the real time, months after the fixtures, so the monthly schedule is due again.
+  eq([ranD.checked, ranD.due, ranD.queued, ranD.schedules.length], [1, 1, 1, 1], 'scheduler: the wrapper reports what the database did');
+  const ranAgain = await reportsMod.runDueReportSchedules(rpcDb);
+  eq([ranAgain.due, ranAgain.queued], [0, 0], 'scheduler: running it twice queues nothing the second time');
+  await q(`delete from public.notification_outbox`);
+  await throws(() => reportsMod.runDueReportSchedules({ rpc: async () => ({ data: null, error: { message: 'boom' } }) }),
+    'scheduler: a database error is raised, not hidden', 'Could not run');
+
   // A new schedule never sends a slot that has already passed, and editing the timing does not either.
   await q(`delete from public.report_schedules`);
   await q(`delete from public.notification_outbox`);

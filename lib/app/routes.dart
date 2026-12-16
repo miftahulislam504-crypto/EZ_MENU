@@ -77,6 +77,7 @@ class AppRoutes {
   static const String itemNew = '/menu/items/new';
   static String itemEdit(String id) => '/menu/items/$id';
   static const String availability = '/menu/availability';
+  static const String stock = '/menu/stock';
   static const String bulkPrices = '/menu/bulk-prices';
   static const String importExport = '/menu/import-export';
   static const String trash = '/menu/trash';
@@ -138,6 +139,15 @@ class AppRoutes {
   static const String reportCustomers = '/more/reports/customers';
   static const String reportDemand = '/more/reports/demand';
   static const String reportBranches = '/more/reports/branches';
+  // Insights, exports and scheduled reports (Phase 5)
+  static const String insights = '/more/reports/insights';
+  static const String heatmap = '/more/reports/heatmap';
+  static const String menuEngineering = '/more/reports/menu-engineering';
+  static const String exportCenter = '/more/reports/export';
+  static const String reportSchedules = '/more/reports/schedules';
+  // Brands and integrations (Phase 5)
+  static const String brands = '/more/brands';
+  static const String integrations = '/more/integrations';
   static const String reservations = '/tables/reservations';
   static const String reservationNew = '/tables/reservations/new';
   static const String reservationSettings = '/tables/reservations/settings';

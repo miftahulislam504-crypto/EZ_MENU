@@ -1,7 +1,8 @@
 // Sends the messages waiting in notification_outbox. Safe to run often and from
 // several places at once: claim_notifications hands each message to one caller.
 import type { Db, FetchLike } from './types.ts';
-import { renderMessage, type Locale, type MessagePayload } from './messages.ts';
+import { renderMessage, type Locale, type MessagePayload, type Rendered } from './messages.ts';
+import { DIGEST_TEMPLATE, renderDigest, type DigestPayload } from './messages_digest.ts';
 import { loadSmsConfig, sendSms, type SmsConfig } from './sms.ts';
 import { loadEmailConfig, sendEmail, type EmailConfig } from './email.ts';
 
@@ -41,9 +42,16 @@ export async function dispatchNotifications(deps: DispatchDeps, limit = 20): Pro
 
   for (const row of rows) {
     let result: { ok: boolean; error?: string };
-    const message = renderMessage(row.template, row.locale === 'en' ? 'en' : 'bn', row.payload, deps.appBaseUrl);
+    const locale: Locale = row.locale === 'en' ? 'en' : 'bn';
+    // Scheduled report digests have their own renderer and are only ever sent as email.
+    const isDigest = row.template === DIGEST_TEMPLATE;
+    const message: Rendered | null = isDigest
+      ? renderDigest(locale, row.payload as unknown as DigestPayload, deps.appBaseUrl)
+      : renderMessage(row.template, locale, row.payload, deps.appBaseUrl);
     if (!message) {
       result = { ok: false, error: `Unknown message template: ${row.template}` };
+    } else if (isDigest && row.channel !== 'email') {
+      result = { ok: false, error: 'Report digests are sent by email only' };
     } else if (row.channel === 'sms') {
       result = deps.sms ? await sendSms(deps.sms, deps.fetch, row.recipient, message.sms)
                         : { ok: false, error: 'SMS is not configured' };

@@ -4,7 +4,7 @@
   "start_url": ".",
   "display": "standalone",
   "background_color": "#F4F6F2",
-  "theme_color": "#166A4C",
+  "theme_color": "#0A6B22",
   "description": "Digital menu and restaurant ordering platform.",
   "orientation": "portrait-primary",
   "prefer_related_applications": false,

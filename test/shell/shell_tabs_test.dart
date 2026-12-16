@@ -98,4 +98,73 @@ void main() {
       expect(selectedTabPosition(tabs, ShellTab.kitchen.branchIndex), equals(tabs.indexOf(ShellTab.more)));
     });
   });
+
+  group('visibleShortcuts', () {
+    List<String> shortcutNames(AccessProfile access) => [for (final s in visibleShortcuts(access)) s.name];
+
+    test('nothing shows until the permissions are known', () {
+      expect(visibleShortcuts(AccessProfile.none), isEmpty);
+    });
+
+    test('an owner sees every shortcut', () {
+      expect(
+        shortcutNames(AccessProfile.forRole('owner')),
+        equals(['newOrder', 'deliveries', 'reservations', 'customers', 'offers', 'reports', 'team']),
+      );
+    });
+
+    test('a waiter sees only what the role allows', () {
+      final names = shortcutNames(AccessProfile.forRole('waiter'));
+      expect(names, contains('newOrder'));
+      expect(names, contains('reservations'));
+      expect(names, isNot(contains('reports')));
+      expect(names, isNot(contains('team')));
+      expect(names, isNot(contains('offers')));
+    });
+
+    test('a custom role gets exactly the shortcuts of its keys', () {
+      expect(shortcutNames(custom([Perm.reportsView])), equals(['reports']));
+      expect(shortcutNames(custom([Perm.staffManage, Perm.discountApprove])), equals(['offers', 'team']));
+    });
+
+    test('every shortcut has a label and a path that starts with a slash', () {
+      for (final s in ShellShortcut.values) {
+        expect(s.label, isNotEmpty);
+        expect(s.path.startsWith('/'), isTrue);
+      }
+    });
+  });
+
+  group('activeShortcut', () {
+    test('matches the page and the pages under it', () {
+      expect(activeShortcut('/orders/new'), equals(ShellShortcut.newOrder));
+      expect(activeShortcut('/orders/new?type=takeaway'), equals(ShellShortcut.newOrder));
+      expect(activeShortcut('/orders/delivery'), equals(ShellShortcut.deliveries));
+      expect(activeShortcut('/orders/delivery/riders'), equals(ShellShortcut.deliveries));
+      expect(activeShortcut('/more/offers/new'), equals(ShellShortcut.offers));
+      expect(activeShortcut('/more/reports/sales'), equals(ShellShortcut.reports));
+      expect(activeShortcut('/tables/reservations/abc'), equals(ShellShortcut.reservations));
+      expect(activeShortcut('/more/staff/invite'), equals(ShellShortcut.team));
+    });
+
+    test('is null on the plain tabs and on look-alike paths', () {
+      expect(activeShortcut('/home'), isNull);
+      expect(activeShortcut('/orders'), isNull);
+      expect(activeShortcut('/orders/123'), isNull);
+      expect(activeShortcut('/more/offers-archive'), isNull);
+    });
+  });
+
+  group('initialsOf', () {
+    test('uses the first letters of the first two words', () {
+      expect(initialsOf('Rahim Uddin Ahmed', 'a@b.com'), equals('RU'));
+      expect(initialsOf('  karim  ', null), equals('K'));
+    });
+
+    test('falls back to the email, then to a question mark', () {
+      expect(initialsOf(null, 'owner@cafe.com'), equals('O'));
+      expect(initialsOf('   ', ''), equals('?'));
+      expect(initialsOf(null, null), equals('?'));
+    });
+  });
 }

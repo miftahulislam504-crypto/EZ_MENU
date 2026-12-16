@@ -202,8 +202,8 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
           onPressed: () => ref.read(alertPrefsProvider.notifier).update(prefs.copyWith(soundOn: !prefs.soundOn)),
         ),
         IconButton(
-          tooltip: _kitchenMode ? 'Leave kitchen mode' : 'Kitchen mode',
-          icon: Icon(_kitchenMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+          tooltip: _kitchenMode ? 'Leave large display' : 'Large display',
+          icon: Icon(_kitchenMode ? Icons.zoom_out_map_rounded : Icons.zoom_in_map_rounded),
           onPressed: () => setState(() => _kitchenMode = !_kitchenMode),
         ),
         IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh_rounded), onPressed: _refresh),
@@ -230,13 +230,10 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
     );
 
     if (!_kitchenMode) return page;
-    // Kitchen mode: a dark display with larger type, easy to read from a distance.
-    return Theme(
-      data: AppTheme.dark(),
-      child: MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.15)),
-        child: page,
-      ),
+    // Large display: bigger type, easy to read from a distance. The look stays light.
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.15)),
+      child: page,
     );
   }
 
