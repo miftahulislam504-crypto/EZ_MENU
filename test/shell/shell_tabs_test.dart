@@ -135,6 +135,23 @@ void main() {
     });
   });
 
+  group('railAccess', () {
+    test('uses the role when the access lookup failed', () {
+      final access = railAccess(AccessProfile.none, failed: true, role: 'owner');
+      expect(visibleShortcuts(access), equals(ShellShortcut.values));
+    });
+
+    test('stays empty while loading, or when the role is unknown', () {
+      expect(visibleShortcuts(railAccess(AccessProfile.none, failed: false, role: 'owner')), isEmpty);
+      expect(visibleShortcuts(railAccess(AccessProfile.none, failed: true)), isEmpty);
+    });
+
+    test('never replaces a profile the database returned', () {
+      final known = custom([Perm.reportsView]);
+      expect(railAccess(known, failed: true, role: 'owner'), same(known));
+    });
+  });
+
   group('activeShortcut', () {
     test('matches the page and the pages under it', () {
       expect(activeShortcut('/orders/new'), equals(ShellShortcut.newOrder));
