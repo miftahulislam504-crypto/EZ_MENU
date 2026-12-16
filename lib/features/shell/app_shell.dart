@@ -126,7 +126,15 @@ class AppShell extends ConsumerWidget {
       tables: tabs.contains(ShellTab.tables) ? ref.watch(tablesBadgeProvider) : 0,
     );
     final selected = selectedTabPosition(tabs, navigationShell.currentIndex);
-    if (wide) return _wideLayout(context, tabs, selected, badges, access);
+    if (wide) {
+      final failed = ref.watch(accessProvider).hasError;
+      final rail = railAccess(
+        access,
+        failed: failed,
+        role: failed ? ref.watch(memberRoleProvider).valueOrNull : null,
+      );
+      return _wideLayout(context, tabs, selected, badges, rail);
+    }
     return _compactLayout(context, tabs, selected, badges);
   }
 

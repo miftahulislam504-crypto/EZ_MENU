@@ -119,6 +119,14 @@ List<ShellShortcut> visibleShortcuts(AccessProfile access) {
   ];
 }
 
+/// The access the rail is built from. When `get_my_access` fails (for example
+/// a database that is missing a migration) the built-in role stands in, as it
+/// already does for the order buttons, so the rail does not end up empty.
+AccessProfile railAccess(AccessProfile access, {required bool failed, String? role}) {
+  if (access.active || !failed || role == null) return access;
+  return AccessProfile.forRole(role);
+}
+
 /// The shortcut whose page [location] is on or under, if any. The longest
 /// matching path wins.
 ShellShortcut? activeShortcut(String location) {
