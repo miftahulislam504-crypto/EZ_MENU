@@ -8,6 +8,7 @@ import '../../core/session/session_providers.dart';
 import '../../core/supabase/error_text.dart';
 import '../../core/widgets/widgets.dart';
 import '../auth/auth_repository.dart';
+import '../brands/brand_switcher.dart';
 import 'steps/branch_step.dart';
 import 'steps/done_step.dart';
 import 'steps/hours_step.dart';
@@ -93,8 +94,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           appBar: AppBar(
             backgroundColor: context.palette.paper,
             automaticallyImplyLeading: false,
-            title: const BrandMark(size: 28),
+            title: const BrandMark(size: 34),
             actions: [
+              const SwitchBrandButton(),
               TextButton(onPressed: _signOut, child: const Text('Sign out')),
               const SizedBox(width: Sp.sm),
             ],

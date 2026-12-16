@@ -60,7 +60,7 @@ class _ItemPreviewCardState extends State<ItemPreviewCard> {
     final business = widget.business;
     final palette = MenuPalette.of(business?.menuTheme);
     final brand = hexToColor(business?.brandColor);
-    final accent = palette.accentFor(brand);
+    final accent = brand;
     final currency = business?.currency ?? 'BDT';
     final d = widget.data;
 

@@ -2,15 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/routes.dart';
+import '../../core/logic/money.dart';
 import '../../core/session/branch_status.dart';
 import '../../core/session/models.dart';
 import '../../core/session/session_providers.dart';
 import '../../core/supabase/error_text.dart';
 import '../../core/utils/public_links.dart';
 import '../../core/widgets/widgets.dart';
+import '../brands/brand_providers.dart';
+import '../brands/brand_switcher.dart';
+import '../insights/widgets/insight_widgets.dart';
 import '../orders/order_board_controller.dart';
 import 'menu_stats.dart';
 import 'sales_trend_card.dart';
@@ -44,52 +49,344 @@ class HomeScreen extends ConsumerWidget {
           .catchError((_) => const MenuStats());
     }
 
+    final statsSection = stats.when(
+      skipLoadingOnReload: true,
+      loading: () => const SkeletonList(rows: 4),
+      error: (error, _) => ErrorState(
+        title: 'Could not load menu numbers',
+        message: friendlyError(error),
+        onRetry: () => ref.invalidate(menuStatsProvider(key)),
+      ),
+      data: (value) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SetupChecklist(stats: value),
+          _StatsGroup(stats: value),
+        ],
+      ),
+    );
+
+    // The main column: today's figures. The side column: the branch, shortcuts,
+    // the menu and sharing. Wide screens put them side by side, like a
+    // dashboard; phones stack them.
+    final mainColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TodayPanel(statsKey: key, currency: business.currency),
+        SalesTrendCard(currency: business.currency),
+        // Hides itself without the reports permission or enough data.
+        InsightsStrip(onOpenAll: () => context.push(AppRoutes.insights)),
+      ],
+    );
+    final sideColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (branch != null) ...[
+          _BranchStatusCard(branch: branch),
+          const SizedBox(height: Sp.lg),
+        ],
+        _QuickActions(branch: branch),
+        const SizedBox(height: Sp.xl),
+        statsSection,
+        const SizedBox(height: Sp.xl),
+        _ShareCard(business: business, branch: branch),
+      ],
+    );
+    final hero = _HeroCard(
+      business: business,
+      branch: branch,
+      statsKey: key,
+      canTakeOrders: canTakeOrders,
+    );
+
     return AppPage(
       title: business.name,
       subtitle: branch == null ? null : branch.name,
+      maxWidth: 1280,
       onRefresh: refresh,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (branch != null) _BranchStatusCard(branch: branch),
-          const SizedBox(height: Sp.lg),
-          if (canTakeOrders) ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: AppButton(
-                  label: 'New order',
-                  icon: Icons.add_shopping_cart_rounded,
-                  expand: true,
-                  onPressed: () => context.push(AppRoutes.orderNew),
-                ),
-              ),
-            ),
-            const SizedBox(height: Sp.md),
-          ],
-          _QuickActions(branch: branch),
-          const SizedBox(height: Sp.xl),
-          TodayPanel(statsKey: key, currency: business.currency),
-          SalesTrendCard(currency: business.currency),
-          stats.when(
-            skipLoadingOnReload: true,
-            loading: () => const SkeletonList(rows: 4),
-            error: (error, _) => ErrorState(
-              title: 'Could not load menu numbers',
-              message: friendlyError(error),
-              onRetry: () => ref.invalidate(menuStatsProvider(key)),
-            ),
-            data: (value) => Column(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final twoColumns = constraints.maxWidth >= 980;
+          if (!twoColumns) {
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _SetupChecklist(stats: value),
-                _StatsGroup(stats: value),
+                const _BrandRow(),
+                hero,
+                const SizedBox(height: Sp.lg),
+                if (branch != null) ...[
+                  _BranchStatusCard(branch: branch),
+                  const SizedBox(height: Sp.lg),
+                ],
+                _QuickActions(branch: branch),
+                const SizedBox(height: Sp.xl),
+                mainColumn,
+                statsSection,
+                const SizedBox(height: Sp.xl),
+                _ShareCard(business: business, branch: branch),
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    hero,
+                    const SizedBox(height: Sp.xl),
+                    mainColumn,
+                  ],
+                ),
+              ),
+              const SizedBox(width: Sp.xl),
+              SizedBox(width: 400, child: sideColumn),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The brand switcher above the hero on narrow screens. It takes no room for a
+/// person who belongs to one business.
+class _BrandRow extends ConsumerWidget {
+  const _BrandRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(myBusinessesProvider).valueOrNull?.businesses.length ?? 0;
+    if (count < 2) return const SizedBox.shrink();
+    return const Padding(
+      padding: EdgeInsets.only(bottom: Sp.lg),
+      child: Align(alignment: Alignment.centerLeft, child: BrandSwitcherChip()),
+    );
+  }
+}
+
+/// The big green card at the top of Home: today's sales, the orders in
+/// progress and the way to take a new order.
+class _HeroCard extends ConsumerWidget {
+  const _HeroCard({
+    required this.business,
+    required this.branch,
+    required this.statsKey,
+    required this.canTakeOrders,
+  });
+
+  final Business business;
+  final Branch? branch;
+  final MenuStatsKey statsKey;
+  final bool canTakeOrders;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final permissions = ref.watch(orderPermissionsProvider);
+    final stats = permissions.canOperate ? ref.watch(todayStatsProvider(statsKey)).valueOrNull : null;
+    final status = branch == null ? null : ref.watch(branchStatusProvider(branch!.id)).valueOrNull;
+    final showSales = permissions.canSeeSales;
+    final text = context.textStyles;
+    final soft = Colors.white.withValues(alpha: 0.74);
+
+    final bigNumber = stats == null
+        ? '-'
+        : (showSales ? formatMoney(stats.sales, currency: business.currency) : '${stats.orders}');
+    final bigLabel = stats == null
+        ? 'Today'
+        : (showSales ? 'sales today' : (stats.orders == 1 ? 'order today' : 'orders today'));
+
+    final figures = <({String label, String value})>[
+      if (stats != null && showSales) (label: 'Orders today', value: '${stats.orders}'),
+      if (stats != null) (label: 'Open now', value: '${stats.live.total}'),
+      if (stats != null && showSales)
+        (label: 'Average order', value: formatMoney(stats.averageOrder, currency: business.currency)),
+    ];
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Rad.panel + 6),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF17963C), AppColors.leaf, AppColors.leafDeep],
+          stops: [0, 0.5, 1],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.leaf.withValues(alpha: 0.30),
+            blurRadius: 40,
+            offset: const Offset(0, 18),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            top: -90,
+            right: -60,
+            child: _HeroOrb(size: 280, color: Colors.white.withValues(alpha: 0.10)),
+          ),
+          Positioned(
+            bottom: -120,
+            right: 120,
+            child: _HeroOrb(size: 260, color: AppColors.haldi.withValues(alpha: 0.16)),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(Sp.xl + 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: _HeroChip(
+                        icon: Icons.storefront_outlined,
+                        label: [
+                          if (branch != null) branch!.name else business.name,
+                          if (status != null) (status.isOpen ? 'Open now' : (status.isTemporarilyClosed ? 'Paused' : 'Closed')),
+                        ].join('  -  '),
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      DateFormat('EEE, d MMM').format(DateTime.now()),
+                      style: text.bodyMedium?.copyWith(color: soft),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Sp.xl),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          bigNumber,
+                          style: withTabularFigures(
+                            (text.displaySmall ?? const TextStyle()).copyWith(
+                              color: Colors.white,
+                              fontSize: 52,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -1.2,
+                              height: 1.05,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Sp.sm),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 9),
+                      child: Text(bigLabel, style: text.titleSmall?.copyWith(color: soft)),
+                    ),
+                  ],
+                ),
+                if (figures.isNotEmpty) ...[
+                  const SizedBox(height: Sp.lg),
+                  Wrap(
+                    spacing: Sp.xl,
+                    runSpacing: Sp.md,
+                    children: [
+                      for (final figure in figures)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              figure.value,
+                              style: withTabularFigures(
+                                text.titleLarge?.copyWith(color: Colors.white, fontSize: 20) ?? const TextStyle(),
+                              ),
+                            ),
+                            Text(figure.label, style: text.bodySmall?.copyWith(color: soft)),
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: Sp.xl),
+                Wrap(
+                  spacing: Sp.md,
+                  runSpacing: Sp.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (canTakeOrders)
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppColors.leafDeep,
+                        ),
+                        onPressed: () => context.push(AppRoutes.orderNew),
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('New order'),
+                      ),
+                    if (stats != null && stats.live.fresh > 0)
+                      Text(
+                        stats.live.fresh == 1
+                            ? '1 order is waiting to be accepted'
+                            : '${stats.live.fresh} orders are waiting to be accepted',
+                        style: text.bodyMedium?.copyWith(color: Colors.white),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
-          const SizedBox(height: Sp.xl),
-          _ShareCard(business: business, branch: branch),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroOrb extends StatelessWidget {
+  const _HeroOrb({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+    );
+  }
+}
+
+class _HeroChip extends StatelessWidget {
+  const _HeroChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: Colors.white),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.textStyles.labelMedium?.copyWith(color: Colors.white),
+            ),
+          ),
         ],
       ),
     );

@@ -21,9 +21,26 @@ class Sp {
 /// Corner radii: small controls, panels, sheets.
 class Rad {
   const Rad._();
-  static const double control = 12;
-  static const double panel = 16;
-  static const double sheet = 24;
+  static const double control = 14;
+  static const double panel = 22;
+  static const double sheet = 28;
+}
+
+/// Soft shadows that lift white panels off the canvas.
+class Elevations {
+  const Elevations._();
+
+  /// A white panel resting on the canvas.
+  static const List<BoxShadow> panel = [
+    BoxShadow(color: Color(0x0F0F2A21), blurRadius: 30, offset: Offset(0, 12)),
+    BoxShadow(color: Color(0x080F2A21), blurRadius: 3, offset: Offset(0, 1)),
+  ];
+
+  /// A floating bar or pill (navigation, toolbars).
+  static const List<BoxShadow> floating = [
+    BoxShadow(color: Color(0x140F2A21), blurRadius: 36, offset: Offset(0, 14)),
+    BoxShadow(color: Color(0x0A0F2A21), blurRadius: 4, offset: Offset(0, 1)),
+  ];
 }
 
 class Breakpoints {
@@ -32,7 +49,7 @@ class Breakpoints {
   /// Below this width the app uses the phone layout (bottom navigation).
   static const double compact = 720;
 
-  /// From this width the navigation rail shows labels.
+  /// From this width the top bar shows every label and the profile name.
   static const double wide = 1100;
 }
 
@@ -82,20 +99,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     accentSoft: AppColors.haldiSoft,
   );
 
-  static const AppPalette dark = AppPalette(
-    paper: AppColors.darkPaper,
-    line: AppColors.darkLine,
-    lineStrong: AppColors.darkLineStrong,
-    muted: AppColors.darkMuted,
-    success: Color(0xFF5FC79A),
-    successSoft: Color(0xFF173A2C),
-    warning: Color(0xFFF5C25A),
-    warningSoft: Color(0xFF3A2D0C),
-    danger: Color(0xFFFF8A80),
-    dangerSoft: Color(0xFF3B1714),
-    accent: AppColors.haldi,
-    accentSoft: Color(0xFF3A2D0C),
-  );
 
   @override
   AppPalette copyWith({
@@ -168,8 +171,8 @@ TextStyle withTabularFigures(TextStyle style) =>
 class AppTheme {
   const AppTheme._();
 
-  static ThemeData light() => _build(Brightness.light);
-  static ThemeData dark() => _build(Brightness.dark);
+  /// The one theme of the app. There is no dark mode.
+  static ThemeData light() => _build();
 
   static const ColorScheme _lightScheme = ColorScheme(
     brightness: Brightness.light,
@@ -201,42 +204,13 @@ class AppTheme {
     scrim: Colors.black,
   );
 
-  static const ColorScheme _darkScheme = ColorScheme(
-    brightness: Brightness.dark,
-    primary: Color(0xFF4FBF8E),
-    onPrimary: Color(0xFF062A1D),
-    primaryContainer: Color(0xFF173A2C),
-    onPrimaryContainer: Color(0xFFBFE8D3),
-    secondary: AppColors.haldi,
-    onSecondary: Color(0xFF2B1D00),
-    secondaryContainer: Color(0xFF3A2D0C),
-    onSecondaryContainer: Color(0xFFF5C25A),
-    error: Color(0xFFFF8A80),
-    onError: Color(0xFF410002),
-    errorContainer: Color(0xFF3B1714),
-    onErrorContainer: Color(0xFFFFB4AB),
-    surface: AppColors.darkSurface,
-    onSurface: AppColors.darkInk,
-    onSurfaceVariant: AppColors.darkMuted,
-    outline: AppColors.darkLineStrong,
-    outlineVariant: AppColors.darkLine,
-    surfaceContainerLowest: AppColors.darkPaper,
-    surfaceContainerLow: AppColors.darkSurface,
-    surfaceContainer: AppColors.darkSurface,
-    surfaceContainerHigh: Color(0xFF1A3025),
-    surfaceContainerHighest: Color(0xFF213A2E),
-    inverseSurface: AppColors.darkInk,
-    onInverseSurface: AppColors.darkPaper,
-    shadow: Colors.black,
-    scrim: Colors.black,
-  );
 
   /// One family for Bangla and English: Anek Bangla carries both scripts in
   /// matching weights, so mixed content looks like a single voice. Falls back
   /// to the platform font if the family cannot be resolved.
-  static TextTheme _textTheme(Brightness brightness, Color ink) {
+  static TextTheme _textTheme(Color ink) {
     final base = ThemeData(
-      brightness: brightness,
+      brightness: Brightness.light,
       useMaterial3: true,
     ).textTheme;
     TextTheme themed;
@@ -292,11 +266,10 @@ class AppTheme {
         .apply(bodyColor: ink, displayColor: ink);
   }
 
-  static ThemeData _build(Brightness brightness) {
-    final isDark = brightness == Brightness.dark;
-    final scheme = isDark ? _darkScheme : _lightScheme;
-    final palette = isDark ? AppPalette.dark : AppPalette.light;
-    final text = _textTheme(brightness, scheme.onSurface);
+  static ThemeData _build() {
+    const scheme = _lightScheme;
+    const palette = AppPalette.light;
+    final text = _textTheme(scheme.onSurface);
 
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
@@ -307,10 +280,12 @@ class AppTheme {
     final controlShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(Rad.control),
     );
+    // Buttons are pills, like the navigation.
+    const pillShape = StadiumBorder();
 
     return ThemeData(
       useMaterial3: true,
-      brightness: brightness,
+      brightness: Brightness.light,
       colorScheme: scheme,
       textTheme: text,
       scaffoldBackgroundColor: palette.paper,
@@ -334,9 +309,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: text.titleLarge,
-        systemOverlayStyle: isDark
-            ? SystemUiOverlayStyle.light
-            : SystemUiOverlayStyle.dark,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
       ),
       cardTheme: CardThemeData(
         color: scheme.surface,
@@ -380,8 +353,8 @@ class AppTheme {
           disabledBackgroundColor: palette.line,
           disabledForegroundColor: palette.muted,
           minimumSize: const Size(64, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: controlShape,
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          shape: pillShape,
           textStyle: text.labelLarge,
         ),
       ),
@@ -391,7 +364,7 @@ class AppTheme {
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20),
           side: BorderSide(color: palette.lineStrong),
-          shape: controlShape,
+          shape: pillShape,
           textStyle: text.labelLarge,
         ),
       ),
@@ -399,7 +372,7 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: scheme.primary,
           minimumSize: const Size(48, 44),
-          shape: controlShape,
+          shape: pillShape,
           textStyle: text.labelLarge,
         ),
       ),
@@ -412,6 +385,7 @@ class AppTheme {
         elevation: 0,
         height: 68,
         indicatorColor: scheme.primaryContainer,
+        indicatorShape: const StadiumBorder(),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
@@ -470,9 +444,7 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isDark
-            ? scheme.surfaceContainerHighest
-            : AppColors.ink,
+        backgroundColor: AppColors.ink,
         contentTextStyle: text.bodyMedium?.copyWith(color: Colors.white),
         shape: controlShape,
         insetPadding: const EdgeInsets.all(16),
@@ -510,7 +482,7 @@ class AppTheme {
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: isDark ? scheme.surfaceContainerHighest : AppColors.ink,
+          color: AppColors.ink,
           borderRadius: BorderRadius.circular(8),
         ),
         textStyle: text.bodySmall?.copyWith(color: Colors.white),

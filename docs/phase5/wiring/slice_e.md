@@ -1,5 +1,7 @@
 # Wiring note: slice E (advanced exports and business insights)
 
+WIRED on 2026-12-16: routes under `/more/reports/` (insights, heatmap, menu-engineering, export, schedules), More and Reports hub entries, `InsightsStrip` on Home, the digest hook in `dispatch.ts` and the new edge function `reports-run` (see `supabase/functions/REPORTS.md`). The list below is kept as the record of what had to be done.
+
 Status: CODE DONE AND TESTED, NOT WIRED. The database, the digest email renderer, the file builders, the export download
 service, the Export centre and all insight screens are written. Nothing is wired into the router, the More screen, the
 Reports hub or the Home screen. The pure Dart (models, wording, heatmap maths, schedule checks, export books, paging,

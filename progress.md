@@ -1,8 +1,8 @@
 # EZ Menu - progress
 
-Last updated: 2026-12-15.
+Last updated: 2026-12-16.
 
-## Phase 5 (advanced and scale): in progress
+## Phase 5 (advanced and scale): complete (all slices wired)
 
 Phase 5 is built slice by slice. Every slice has a design brief in `docs/phase5/` (the plan
 text, the data model, the rules, the screens), so the next round can start without reading
@@ -11,10 +11,59 @@ the old code again. `docs/PHASE5_STATUS.md` has the exact state and the next ste
 | Slice | Plan item (section 25) | State |
 | --- | --- | --- |
 | A | Kitchen station routing, advanced printer support | done, tested, wired |
-| B | POS/ERP integration, inventory/stock integration | done, tested (database and edge), not wired |
+| B | POS/ERP integration, inventory/stock integration | done, tested (database and edge), wired |
 | C | Advanced customer segmentation, automated campaigns | done, tested, wired |
-| D | Multi-brand management | done, tested (database), not wired |
-| E | Advanced exports and business insights | done, tested (database and Dart logic), not wired |
+| D | Multi-brand management | done, tested (database), wired |
+| E | Advanced exports and business insights | done, tested (database, edge and Dart logic), wired |
+
+### Round 2026-12-16: logo, light only, new layout, Phase 5 wiring
+
+Logo
+- The EZ Menu logo is a transparent PNG at `assets/brand/ez_logo.png` (full size copy in `docs/brand/`), shown by
+  `BrandMark` on the sign in and onboarding screens, splash, lock screen and the top bar. Web favicon, app icons, manifest
+  colour and the boot screen use it too (`web/`). The brand green of the app now matches the logo (`AppColors.leaf`,
+  `leafDeep`, `leafSoft`). The default colour of a new restaurant (`166A4C`) is unchanged on purpose.
+- Android and iOS launcher icons are not in this project (only `web/` exists). After `flutter create .` generate them
+  from `assets/brand/ez_logo.png`.
+
+Light only
+- Dark mode is removed everywhere: theme, system following, the dark kitchen display (now a light "Large display"), and
+  the Dark choice of the customer menu theme. A restaurant that had saved the old `dark` value sees the light menu; no
+  data migration is needed. The page is marked as light only for the browser.
+
+Layout (follows the reference image)
+- Wide screens: a floating pill top bar (logo, main navigation, search, notifications, help, profile), a slim floating
+  icon rail on the left (New order and the shortcuts, Help, Sign out), large page headings with a muted subtitle, rounded
+  glass cards, no classic sidebar. From 1100 px the app sits in a rounded window. Phones keep a floating glass bottom bar.
+- New files: `core/widgets/glass_surface.dart` (`GlassSurface`, `GlassCanvas`), `features/shell/shell_chrome.dart`.
+  Changed: `app_shell.dart`, `shell_tabs.dart` (shortcuts, initials), `branch_switcher.dart` (compact mode),
+  `core/widgets/layout.dart` (page heading), `app_theme.dart` (radii, pill buttons, shadows), `app_colors.dart`.
+- Home screen: green hero card with today's sales, orders waiting and a New order button; two columns with the day panel,
+  sales trend and insights on the left, branch status, quick actions, stats and share on the right.
+
+Phase 5 wiring (all of `docs/phase5/wiring/`)
+- Routes: `/menu/stock`, `/more/reports/insights`, `/heatmap`, `/menu-engineering`, `/export`, `/schedules`,
+  `/more/brands`, `/more/integrations`. More screen rows (Brands, Integrations, Stock, Insights, Export centre,
+  Scheduled reports), the Reports hub list "Insights and files", the Stock tile on the menu overview, `InsightsStrip`
+  on Home, the brand switcher (top bar, onboarding), and the order detail print button.
+- The router now uses the selected business (`selectedBusinessIdProvider`, `pickBusiness`) in its redirect and refreshes
+  when it changes.
+- Backend: `_shared/dispatch.ts` renders the template `report_digest` with `renderDigest` and sends it by email only; a
+  digest on SMS or without totals is refused and the reason is written to the row. New edge function `reports-run`
+  (`_shared/reports.ts`, `supabase/functions/REPORTS.md`, `verify_jwt = false` in `config.toml`) calls
+  `run_due_report_schedules` every 15 minutes. Turn the schedule on only after `notifications-dispatch` is deployed.
+- Fix found by the analyzer in the new top bar: missing import of `currentSessionProvider`.
+
+Verification (2026-12-16)
+- Database and edge tests: `cd tools/db-test && npm install && npm test`: 3612 checks, 0 failures. This includes new checks that a
+  queued digest is rendered and sent by email, is refused on SMS and when empty, is not sent twice, and that the
+  schedule wrapper queues each digest once.
+- Dart (plain SDK, no Flutter): 99 files, 2102 tests, 0 failures (21 in `test/shell`, with new cases for shortcuts and
+  initials); style check clean; the analyzer shows nothing beyond the findings that come from the missing Flutter SDK.
+- NOT run: `flutter analyze`, `flutter test` and `flutter build web`. There is no Flutter SDK here, so the widget code
+  (the new shell, top bar, rail, Home hero, glass surfaces, all Phase 5 screens) was checked by the analyzer script and
+  by reading, not compiled or looked at on a screen. Run these three commands first on a machine with Flutter and fix
+  what they find, then look at the layout in Chrome at 1440, 1100 and 390 px widths.
 
 ### Slice A: kitchen station routing and printers (done)
 
@@ -43,8 +92,7 @@ Known limits of slice A (also said in the screens):
   iOS or desktop app open on a device in the same network as the printer. The web app uses
   the browser print dialog.
 - USB and Bluetooth printers can be saved, but this phase does not send to them.
-- Not yet placed: `showPrintOnPrinterSheet` is not yet used on the order detail screen
-  (the helper is ready, the button comes with the wiring round of the other slices).
+- `showPrintOnPrinterSheet` is now used on the order detail screen (print button: Kitchen ticket or Receipt).
 - The Flutter SDK is not available here: the files that need Flutter were checked by the
   analyzer script, the style check and reading, not compiled. Run `flutter analyze` and
   `flutter test` once on a machine with Flutter.
@@ -52,7 +100,7 @@ Known limits of slice A (also said in the screens):
 Verification after slice A (2026-12-11): database 2089 checks, 0 failures (phases 1 to 5A);
 Dart 78 files, 1634 tests, 0 failures; style check clean.
 
-### Slice B: POS/ERP integration and stock (done, not wired)
+### Slice B: POS/ERP integration and stock (done, wired)
 
 Migration `20261209000200_phase5_integrations.sql`, tests `phase5_integrations.mjs` and
 `phase5_integrations_edge.mjs`; edge functions `integrations-dispatch`, `integrations-inbound` and
@@ -60,14 +108,14 @@ Migration `20261209000200_phase5_integrations.sql`, tests `phase5_integrations.m
 `lib/features/stock`; shared `lib/core/widgets/glass_panel.dart`. Secrets are write-only and never returned; the
 inbound key is shown once and only its hash is stored. Wiring: `docs/phase5/wiring/slice_b.md`.
 
-### Slice D: multi-brand management (done, not wired)
+### Slice D: multi-brand management (done, wired)
 
 Migration `20261209000400_phase5_brands.sql`, tests `phase5_brands.mjs`; Dart in `lib/features/brands` and
 `lib/core/session/business_choice.dart`. One existing file changed as the brief allows:
 `lib/core/session/session_providers.dart` (selected business, `currentBusinessProvider` uses `pickBusiness`). The router
 must use the selected business too: see `docs/phase5/wiring/slice_d.md`.
 
-### Slice E: advanced exports and insights (done, not wired)
+### Slice E: advanced exports and insights (done, wired)
 
 Database (`20261209000500_phase5_insights.sql`, `phase5_insights.mjs`, `phase5_insights_edge.mjs`): insight cards,
 sales heatmap, menu engineering, option popularity, tax summary, order and line ledgers for export, report schedules

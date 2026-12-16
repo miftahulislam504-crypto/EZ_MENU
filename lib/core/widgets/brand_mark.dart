@@ -1,59 +1,44 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
-
-/// The EZ Menu mark: a leaf-green tile with the monogram and a turmeric dot.
+/// The EZ Menu logo: the chef hat, the M with the fork and the swoosh.
+///
+/// [size] is the height of the logo; the width follows the artwork. With
+/// [inverted] the logo sits on a white tile so it stays readable on the green
+/// brand panel.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 36, this.inverted = false});
 
+  /// Path of the logo in the app bundle (declared in `pubspec.yaml`).
+  static const String asset = 'assets/brand/ez_logo.png';
+
+  /// Width of the artwork divided by its height.
+  static const double aspect = 640 / 472;
+
   final double size;
 
-  /// White tile with a green monogram, for use on the green brand panel.
+  /// White tile behind the logo, for use on the green brand panel.
   final bool inverted;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
+    final logo = Image.asset(
+      asset,
       height: size,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              color: inverted ? Colors.white : AppColors.leaf,
-              borderRadius: BorderRadius.circular(size * 0.3),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              'EZ',
-              style: TextStyle(
-                color: inverted ? AppColors.leaf : Colors.white,
-                fontSize: size * 0.4,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.4,
-                height: 1,
-              ),
-            ),
-          ),
-          Positioned(
-            right: -size * 0.04,
-            top: -size * 0.04,
-            child: Container(
-              width: size * 0.26,
-              height: size * 0.26,
-              decoration: BoxDecoration(
-                color: AppColors.haldi,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  width: size * 0.05,
-                ),
-              ),
-            ),
-          ),
-        ],
+      width: size * aspect,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      semanticLabel: 'EZ Menu',
+      errorBuilder: (context, error, stackTrace) =>
+          SizedBox(width: size * aspect, height: size),
+    );
+    if (!inverted) return logo;
+    return Container(
+      padding: EdgeInsets.all(size * 0.18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(size * 0.32),
       ),
+      child: logo,
     );
   }
 }

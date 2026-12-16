@@ -83,28 +83,45 @@ class AppPage extends StatelessWidget {
       }
     }
 
+    final bar = AppBar(
+      leading: leading,
+      title: subtitle == null
+          ? Text(title)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle!,
+                  style: context.textStyles.bodyMedium?.copyWith(
+                    color: context.palette.muted,
+                  ),
+                ),
+              ],
+            ),
+      actions: [
+        ...?actions,
+        const SizedBox(width: Sp.xs),
+      ],
+    );
+
     return Scaffold(
       backgroundColor: backgroundColor,
-      appBar: AppBar(
-        leading: leading,
-        title: subtitle == null
-            ? Text(title)
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title),
-                  Text(
-                    subtitle!,
-                    style: context.textStyles.bodySmall?.copyWith(
-                      color: context.palette.muted,
-                    ),
-                  ),
-                ],
-              ),
-        actions: [
-          ...?actions,
-          const SizedBox(width: Sp.xs),
-        ],
+      // The bar keeps the width of the body, so the page heading lines up with
+      // the content on wide screens.
+      appBar: PreferredSize(
+        preferredSize: Size.fromHeight(
+          AppBarTheme.of(context).toolbarHeight ?? kToolbarHeight,
+        ),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: bar,
+          ),
+        ),
       ),
       body: SafeArea(
         top: false,
@@ -180,6 +197,7 @@ class FormSection extends StatelessWidget {
               color: context.colors.surface,
               borderRadius: BorderRadius.circular(Rad.panel),
               border: Border.all(color: palette.line),
+              boxShadow: Elevations.panel,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -240,6 +258,7 @@ class ListGroup extends StatelessWidget {
               color: context.colors.surface,
               borderRadius: BorderRadius.circular(Rad.panel),
               border: Border.all(color: palette.line),
+              boxShadow: Elevations.panel,
             ),
             child: Column(children: rows),
           ),

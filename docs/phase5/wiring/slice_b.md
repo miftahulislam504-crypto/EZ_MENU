@@ -1,5 +1,7 @@
 # Wiring note: slice B (POS and ERP integration, stock)
 
+WIRED on 2026-12-16: routes `/menu/stock` and `/more/integrations`, rows in the More screen, the Stock tile on the menu overview. The list below is kept as the record of what had to be done.
+
 Status: database, edge functions, Dart code and tests are written. Nothing is wired into the router
 or the More screen yet. The Dart code was NOT compiled and the Dart tests were NOT run in the build
 session (no Dart or Flutter SDK was reachable). Run `flutter analyze` and `flutter test test/integrations test/stock`

@@ -1,5 +1,7 @@
 # Wiring note: slice D (multi-brand management)
 
+WIRED on 2026-12-16: route `/more/brands`, the router redirect uses the selected business, the brand switcher is in the top bar, the profile menu and onboarding, Brands is in the More screen. The list below is kept as the record of what had to be done.
+
 Status: database, session change, Dart code and tests are written. The screens are not wired into the router,
 the More screen or the dashboard header yet. The Dart code was NOT compiled and the Dart tests were NOT run in
 the build session (no Dart or Flutter SDK was reachable). Run `flutter analyze` and

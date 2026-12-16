@@ -1,22 +1,25 @@
 # Phase 5 status
 
-Updated 2026-12-15. The plan text is section 25 and 26 of `EZ_Menu_Feature_Plan.md`.
+Updated 2026-12-16. The plan text is section 25 and 26 of `EZ_Menu_Feature_Plan.md`.
 
 ## Done
-- Slice A: kitchen station routing and advanced printer support. See `progress.md`.
-- Slice C: customer segments and automated campaigns. See `progress.md` and `supabase/functions/CAMPAIGNS.md`.
-- Slice B: POS/ERP integration and stock. Code and tests written, not wired. `docs/phase5/wiring/slice_b.md`.
-- Slice D: multi-brand management. Code written, session change made, not wired. `docs/phase5/wiring/slice_d.md`.
-- Slice E: database, digest email renderer, Excel, zip and PDF builders, export download service and Export centre, and the
-  insights feature (screens, `InsightsStrip`) with tests. Code written and tested, not wired. `docs/phase5/wiring/slice_e.md`.
+- Slice A: kitchen station routing and advanced printer support, including the print button on the order detail.
+- Slice B: POS/ERP integration and stock. Wired (More, Menu overview, routes). `docs/phase5/wiring/slice_b.md`.
+- Slice C: customer segments and automated campaigns. `supabase/functions/CAMPAIGNS.md`.
+- Slice D: multi-brand management. Wired (router uses the selected business, top bar and onboarding switchers, More).
+  `docs/phase5/wiring/slice_d.md`.
+- Slice E: exports and insights. Wired (More, Reports hub, Home strip). The digest email is hooked into
+  `dispatch.ts` and the schedule job `reports-run` exists. `docs/phase5/wiring/slice_e.md`, `supabase/functions/REPORTS.md`.
 
-## Next, in this order (each is one round; the brief of each is in `docs/phase5/`)
-1. Run `flutter analyze` and `flutter test` once on a machine with Flutter. The pure Dart of the whole project has now
-   been compiled and tested with a plain Dart SDK (99 files, 2093 tests, 0 failures), but the screens of slices B, D and E
-   (and `export_save.dart`) have not been compiled. Fix what the SDK finds.
-2. Last round: wire the screens of slices B, D and E into `routes.dart`, `router.dart`, the More screen and the
-   Reports hub, put `InsightsStrip` on the Home screen, add the print button to the order detail, hook the digest into
-   `dispatch.ts`, add the schedule job, run all tests, update `progress.md`, zip. The lists are in `docs/phase5/wiring/`.
+## Before going live
+1. Run `flutter pub get`, `flutter analyze`, `flutter test` and `flutter build web` once on a machine with Flutter.
+   The pure Dart of the project (99 files, 2102 tests) and the database and edge tests (3612 checks) pass, but the
+   screens, including the new layout and all Phase 5 screens, have never been compiled. Fix what the SDK finds, then
+   check the layout in Chrome at 1440, 1100 and 390 px.
+2. Apply the migrations, deploy the edge functions (`notifications-dispatch` first, then `reports-run`,
+   `campaigns-run`, `integrations-dispatch`, `integrations-inbound`) and add the pg_cron jobs from
+   `supabase/functions/README.md`, `CAMPAIGNS.md`, `REPORTS.md` and `INTEGRATIONS.md`.
+3. Generate the Android and iOS launcher icons from `assets/brand/ez_logo.png`.
 
 ## How to work on a slice
 - Read `docs/phase5/00_shared_rules.md` once, then the brief of the slice.

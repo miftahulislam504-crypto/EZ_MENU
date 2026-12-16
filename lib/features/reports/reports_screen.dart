@@ -147,6 +147,46 @@ class ReportsScreen extends ConsumerWidget {
               ),
           ],
         ),
+        ListGroup(
+          title: 'Insights and files',
+          children: [
+            ListRow(
+              title: 'Insights',
+              subtitle: 'What changed, what sells and where to act',
+              leading: const IconBadge(Icons.lightbulb_outline_rounded),
+              showChevron: true,
+              onTap: () => context.push(AppRoutes.insights),
+            ),
+            ListRow(
+              title: 'Sales heatmap',
+              subtitle: 'Orders and sales by weekday and hour',
+              leading: const IconBadge(Icons.grid_on_rounded),
+              showChevron: true,
+              onTap: () => context.push(AppRoutes.heatmap),
+            ),
+            ListRow(
+              title: 'Menu engineering',
+              subtitle: 'Which dishes to promote, fix or drop',
+              leading: const IconBadge(Icons.donut_small_outlined),
+              showChevron: true,
+              onTap: () => context.push(AppRoutes.menuEngineering),
+            ),
+            ListRow(
+              title: 'Export centre',
+              subtitle: 'Excel, CSV and PDF files of your reports and records',
+              leading: const IconBadge(Icons.file_download_outlined),
+              showChevron: true,
+              onTap: () => context.push(AppRoutes.exportCenter),
+            ),
+            ListRow(
+              title: 'Scheduled reports',
+              subtitle: 'Email a report every day, week or month',
+              leading: const IconBadge(Icons.schedule_send_outlined),
+              showChevron: true,
+              onTap: () => context.push(AppRoutes.reportSchedules),
+            ),
+          ],
+        ),
       ],
     );
   }

@@ -338,6 +338,7 @@ class _QuickActions extends StatelessWidget {
       (icon: Icons.create_new_folder_outlined, label: 'Add category', route: AppRoutes.categoryNew),
       (icon: Icons.list_alt_rounded, label: 'All dishes', route: AppRoutes.items),
       (icon: Icons.block_rounded, label: 'Availability', route: AppRoutes.availability),
+      (icon: Icons.inventory_2_outlined, label: 'Stock', route: AppRoutes.stock),
       (icon: Icons.price_change_outlined, label: 'Bulk prices', route: AppRoutes.bulkPrices),
       (icon: Icons.swap_vert_rounded, label: 'Import and export', route: AppRoutes.importExport),
       (icon: Icons.visibility_outlined, label: 'Customer preview', route: AppRoutes.preview),

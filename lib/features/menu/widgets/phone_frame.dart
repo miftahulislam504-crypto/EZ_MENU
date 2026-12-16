@@ -22,7 +22,7 @@ class PhoneFrame extends StatelessWidget {
       height: height,
       padding: const EdgeInsets.all(_bezel),
       decoration: BoxDecoration(
-        color: MenuPalette.dark.paper,
+        color: const Color(0xFF111714),
         borderRadius: BorderRadius.circular(44),
         boxShadow: [
           BoxShadow(
